@@ -1,0 +1,3485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AI Any Note · 多模态采集 App 交互原型</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#141a22; --panel2:#1b2330; --panel3:#222c3b;
+    --line:#2a3545; --text:#e6edf3; --muted:#8b98a9; --dim:#5d6b7d;
+    --accent:#f5a524; --accent-soft:rgba(245,165,36,.14);
+    --green:#3fb950; --blue:#58a6ff; --purple:#a371f7; --red:#f85149; --cyan:#39c5cf;
+    --shadow:0 18px 60px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(1200px 800px at 50% -10%,#1a2533 0%,var(--bg) 60%);
+    color:var(--text);display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+
+  .phone{
+    width:min(100%,430px);height:min(880px,calc(100vh - 48px));
+    background:var(--bg);border:1px solid var(--line);border-radius:34px;
+    box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;position:relative;
+  }
+  .statusbar{
+    height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;
+    padding:0 24px;font-size:12px;color:var(--muted);letter-spacing:.3px;
+    background:linear-gradient(180deg,rgba(255,255,255,.03),transparent);
+  }
+  .statusbar .dots{display:flex;gap:5px;align-items:center}
+  .statusbar .dots i{width:5px;height:5px;border-radius:50%;background:var(--dim);display:block}
+  .statusbar .dots i:first-child{background:var(--green)}
+  .statusbar .brand{flex:1;text-align:center;font-size:11px;font-weight:700;color:var(--text);letter-spacing:.5px}
+  /* v0.10.6：长录时浮标占中位，品牌名让位，避免与灵动岛浮标叠字 */
+  .phone.recording .statusbar .brand{opacity:0}
+
+  #screens{position:relative;flex:1;min-height:0}
+  .screen{
+    position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;
+    padding:8px 18px 96px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;
+    display:none;
+  }
+  .screen.active{display:block;animation:fade .22s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .tabbar{
+    position:absolute;left:0;right:0;bottom:0;height:74px;flex:none;
+    display:grid;grid-template-columns:repeat(4,1fr);align-items:center;
+    background:rgba(11,15,20,.94);backdrop-filter:blur(18px);
+    border-top:1px solid var(--line);padding-bottom:10px;z-index:20;
+  }
+  .tab{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font-size:10px;transition:.2s}
+  .tab .ti{font-size:19px;line-height:1;filter:grayscale(.6);opacity:.75}
+  .tab.on{color:var(--accent)}
+  .tab.on .ti{filter:none;opacity:1}
+
+  .eyebrow{font-size:10px;letter-spacing:2px;color:var(--accent);font-weight:700;text-transform:uppercase}
+  h1{font-size:27px;line-height:1.22;margin:9px 0 5px;letter-spacing:-.5px}
+  h2{font-size:16px;margin:0 0 12px;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:12px;line-height:1.6;margin:0}
+  .section{margin-top:22px}
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .section-head h3{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0;font-weight:600}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .card+.card{margin-top:10px}
+  .storage{
+    margin-top:16px;display:flex;align-items:center;gap:10px;padding:11px 12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:13px;
+  }
+  .storage:active{border-color:var(--accent)}
+  .sicon-sm{width:30px;height:30px;border-radius:9px;background:var(--panel3);display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+  .storage .sp{flex:1;min-width:0}
+  .storage .sp-t{font-size:11.5px;font-weight:600}
+  .storage .sp-d{font-size:9.5px;color:var(--muted);margin-top:2px}
+  .storage .chev{color:var(--dim);font-size:16px}
+
+  .quickadd{display:flex;gap:8px;margin-top:12px}
+  .qa-main{
+    flex:1;padding:14px;border-radius:14px;
+    background:linear-gradient(135deg,var(--accent),#e07d1a);color:#1a1206;
+    font-weight:800;font-size:14px;box-shadow:0 8px 24px rgba(245,165,36,.2);
+  }
+  .qa-main:active{transform:scale(.98)}
+  .qa-side{
+    flex:none;padding:14px 15px;border-radius:14px;background:var(--panel2);
+    border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--text);
+  }
+  .qa-side:active{border-color:var(--accent);color:var(--accent)}
+
+  .session{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:13px;margin-bottom:9px;transition:.18s;
+  }
+  .session:active{border-color:var(--accent);background:var(--panel2)}
+  .sicon{width:38px;height:38px;border-radius:11px;background:var(--panel3);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+  .sinfo{flex:1;min-width:0}
+  .sinfo .t{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sinfo .m{font-size:11px;color:var(--muted);margin-top:4px}
+  .badge{font-size:9px;padding:3px 7px;border-radius:20px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .badge.done{color:var(--green);border-color:rgba(63,185,80,.35);background:rgba(63,185,80,.08)}
+  .proj{
+    width:100%;text-align:left;display:flex;align-items:center;gap:12px;
+    background:linear-gradient(135deg,#18212c,#131a23);border:1px solid var(--line);
+    border-radius:14px;padding:13px;margin-bottom:8px;
+  }
+  .proj:active{border-color:var(--accent)}
+  .proj .pico{width:38px;height:38px;border-radius:11px;background:rgba(245,165,36,.1);display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+  .proj .pi{flex:1;min-width:0}
+  .proj .pi .n{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .proj .pi .m{font-size:10px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* v0.9.6：AI属性/交给AI 收进右侧「⋯」子选单；有新资料整卡高亮提醒 */
+  .proj .cnt{
+    font-size:10px;color:var(--dim);white-space:nowrap;flex:none;
+    background:rgba(255,255,255,.04);border:1px solid var(--line);
+    border-radius:20px;padding:5px 9px;
+  }
+  .proj .cnt b{color:var(--accent);font-size:12px;margin-right:2px}
+  .proj .cnt:active{border-color:var(--accent)}
+  .proj .more{
+    width:32px;height:32px;border-radius:9px;flex:none;
+    display:flex;align-items:center;justify-content:center;
+    font-size:16px;font-weight:700;letter-spacing:1px;
+    color:var(--dim);background:rgba(255,255,255,.04);border:1px solid var(--line);
+    position:relative;
+  }
+  .proj .more:active{border-color:var(--accent);color:var(--text)}
+  /* v0.10.4：删掉 NEW 徽章与整卡暖色提醒——交付状态仍在数据里，界面回归统一卡片 */
+  .proj .more{color:var(--dim);background:rgba(255,255,255,.04);border-color:var(--line)}
+  /* v0.10.2：随手记置顶 + 首页专案标记 */
+  .proj.inbox{border-color:rgba(88,166,255,.4)}
+  .proj.inbox .pico{background:rgba(88,166,255,.12);color:#58a6ff}
+  /* v0.10.4：首页专案整卡高亮——蓝边 + 浅蓝底 + 左侧蓝条，一眼认出 */
+  .proj.home{border-color:var(--blue);background:linear-gradient(135deg,rgba(88,166,255,.18),rgba(88,166,255,.06));box-shadow:inset 3px 0 0 var(--blue)}
+  /* v0.10.3：首页标签改蓝色 */
+  .homflag{
+    font-size:9px;color:var(--blue);border:1px solid rgba(88,166,255,.55);background:rgba(88,166,255,.12);border-radius:20px;
+    padding:1px 6px;margin-left:6px;font-weight:700;vertical-align:1px;
+  }
+  .choice.pm-hot{color:var(--accent);border-color:rgba(245,165,36,.55);background:var(--accent-soft)}
+  .proj.closed .pico{background:rgba(255,255,255,.04);filter:grayscale(1)}
+  .proj.closed .pi .n{color:var(--muted)}
+  .proj.closed{border-style:dashed}
+  .badge.live{color:var(--accent);border-color:rgba(245,165,36,.4);background:var(--accent-soft)}
+  /* v0.10.3：采集页右上专案名用醒目蓝色 */
+  .badge.projname{color:var(--blue);border-color:rgba(88,166,255,.6);background:rgba(88,166,255,.16);font-weight:700}
+
+  /* work */
+  /* v0.9.3 顶部压缩：标题栏 + 录音状态合并成紧凑两行，整块高度约为原来 1/3 */
+  .workhead{display:flex;align-items:center;gap:8px;margin:2px 0 5px}
+  .back{width:30px;height:30px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);flex:none;font-size:15px}
+  .workhead .tt{flex:1;min-width:0}
+  .workhead .tt .name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .workhead .tt .name::after{content:' ✎';font-size:11px;font-weight:400;color:var(--dim)}
+  .workhead .tt .name.plain::after{content:''}
+  .workhead .tt .meta{font-size:10px;color:var(--muted);margin-top:1px}
+
+  .rec-card{
+    background:linear-gradient(160deg,#1c2532,#121820);border:1px solid var(--line);
+    border-radius:10px;padding:5px 10px;position:relative;overflow:hidden;
+    display:flex;align-items:center;gap:10px;
+  }
+  .rec-card.recording{border-color:rgba(245,165,36,.55);box-shadow:inset 0 0 40px rgba(245,165,36,.06)}
+  .rec-time{font-size:31px;font-variant-numeric:tabular-nums;font-weight:300;letter-spacing:2px;margin:2px 0 1px}
+  .rec-mode{font-size:10px;color:var(--muted);letter-spacing:.5px}
+  .rec-mode .live-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--red);margin-right:5px;animation:blink 1.2s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .wave{height:34px;display:flex;align-items:center;justify-content:center;gap:3px;margin:10px 0 2px}
+  .wave i{width:3px;height:5px;border-radius:3px;background:var(--accent);opacity:.55;transition:height .09s linear}
+  .rec-card.recording .wave i{animation:wv .9s ease-in-out infinite alternate}
+  .wave i:nth-child(2n){animation-delay:.15s}.wave i:nth-child(3n){animation-delay:.3s}
+  @keyframes wv{from{height:4px}to{height:26px}}
+  .rec-btn{
+    width:74px;height:74px;border-radius:50%;margin:8px auto 4px;display:flex;align-items:center;justify-content:center;
+    background:var(--accent);color:#1a1206;font-size:26px;box-shadow:0 0 0 6px rgba(245,165,36,.1);
+  }
+  .rec-card.recording .rec-btn{background:var(--red);color:#fff;box-shadow:0 0 0 6px rgba(248,81,73,.12);animation:pulse 1.8s infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 14px rgba(248,81,73,0)}}
+  .hint{font-size:10px;color:var(--dim);margin-top:6px}
+
+  /* 采集页三段式：上观看 / 中滚动 / 下操作
+     注意：display 必须写在 .screen.active 上，不能写死在 #s-work（ID 优先级会压过
+     .screen{display:none}，导致采集页常驻、与首页叠压）。*/
+  #s-work{padding:8px 18px 88px}
+  .screen.active#s-work{display:flex;flex-direction:column;overflow:hidden}
+  .work-top{flex:none}
+  .work-top .rec-card{padding:5px 10px;min-width:0}
+  .work-top .rec-time{font-size:16px;margin:0;letter-spacing:1px;flex:none}
+  .work-top .rec-status{margin-top:0;flex:1;min-width:0}
+  .rec-status{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .work-top .pen-chip{flex:0 1 auto;min-width:0;overflow:hidden}
+  /* 手写笔连线标识：灰=未配笔 / 绿=已连接 */
+  .pen-chip{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:700;color:var(--dim);border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:20px;padding:2px 7px;white-space:nowrap;flex:none}
+  .pen-chip i{width:6px;height:6px;border-radius:50%;background:var(--dim)}
+  .pen-chip.on{color:#3fb950;border-color:rgba(63,185,80,.4);background:rgba(63,185,80,.08)}
+  .pen-chip.on i{background:#3fb950;box-shadow:0 0 0 3px rgba(63,185,80,.16)}
+  /* v0.9.3：波形收起；原长提示语换成短提示并进状态行（r-hint 不受 .hint 隐藏规则影响） */
+  .work-top .wave,.work-top .hint{display:none}
+  .rec-status .r-hint{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .work-mid{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding-top:2px}
+  /* v0.10.1 收集结果摘要卡：待提交 AI 大数字 + 照片/手写浮水印缩图 + 语音/打字数字 */
+  .sum-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px 14px;margin:4px 0 10px}
+  .sum-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;cursor:pointer}
+  .sum-head .lab{font-size:12px;font-weight:700;color:var(--text)}
+  .sum-head .more{font-size:10px;color:var(--muted)}
+  /* v0.10.3：演示专案的 AI 报告入口横幅 */
+  .sum-demo{display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.4);border-radius:10px;padding:9px 10px;margin-bottom:12px;cursor:pointer}
+  .sum-demo .t{font-size:11px;color:var(--green);font-weight:700}
+  .sum-demo .s{font-size:9px;color:var(--muted);margin-top:2px}
+  .sum-demo .go{font-size:10px;color:var(--green);white-space:nowrap}
+  .sum-main{font-size:46px;font-weight:700;line-height:1.06;margin:6px 0 14px;color:var(--text);cursor:pointer;display:inline-block}
+  .sum-main.hot{color:var(--red)}
+  /* v0.10.12：摘要卡三等份——三列等宽；右列是一个正方形格，内部上下平分语音/打字 */
+  .sum-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:stretch}
+  .sum-tile{position:relative;width:100%;aspect-ratio:1/1;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--panel2) center/cover no-repeat;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .sum-tile .wm{font-size:44px;font-weight:700;color:var(--text);text-shadow:0 2px 8px rgba(0,0,0,.85);line-height:1}
+  .sum-tile .wm.hot{color:var(--red)}
+  .sum-tile .cap{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.72));padding:8px 0 4px}
+  /* 右列正方形格：宽高相等，内部上下两半平分语音/打字 */
+  .sum-side{aspect-ratio:1/1;min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:stretch}
+  .sum-line{flex:1;display:flex;align-items:center;justify-content:space-between;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:0 11px;cursor:pointer}
+  .sum-line .k{font-size:11px;color:var(--muted);white-space:nowrap}
+  .sum-line .v{font-size:21px;font-weight:700;color:var(--text)}
+  .sum-line .v.hot{color:var(--red)}
+  /* 全屏浏览页类型筛选 */
+  .bw-filter{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+  .bw-filter button{font-size:10px;padding:6px 11px;border:1px solid var(--line);border-radius:20px;color:var(--muted);background:var(--panel2)}
+  .bw-filter button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  /* v0.8 区隔带：录音状态区 ↔ 记录列表之间固定一条不滚动的分区，
+     上下细线 + 实色底，滚上来的条目不会贴着状态卡片边缘出现，两段一眼分开 */
+  .mid-band{
+    flex:none;display:flex;align-items:center;gap:9px;
+    margin:6px 0 0;padding:6px 1px;
+    border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    background:var(--bg);
+  }
+  .mid-band .mb-lab{font-size:11px;font-weight:700;color:var(--text);letter-spacing:.3px;white-space:nowrap}
+  .mid-band .mb-lab:before{content:'▤';color:var(--accent);margin-right:5px;font-weight:400}
+  .mid-band .mb-rule{flex:1;height:1px;background:var(--line)}
+  .mid-band .mb-cnt{font-size:10px;color:var(--muted);white-space:nowrap}
+  .mid-band .mb-cnt b{color:var(--accent);font-size:11px}
+  /* v0.9.7：收紧提示行与底部操作区，把画面让给流水信息 */
+  .mid-note{font-size:10px;color:var(--dim);margin:4px 0 6px;line-height:1.4}
+  .mid-note b{color:var(--accent)}
+  .mid-note .scene{color:var(--muted)}
+  .work-dock{
+    flex:none;margin-top:5px;padding:10px;
+    background:rgba(11,15,20,.94);backdrop-filter:blur(18px);
+    border:1px solid var(--line);border-radius:18px;
+    /* v0.10.13：一大四小——左 2×2 四小格（拍照｜手写 / 长录｜打字），右侧大圆短录 */
+    display:flex;align-items:stretch;gap:10px;
+  }
+  .dock-legend{display:none} /* v0.9.7：去掉说明行 */
+  /* v0.10.13：四小格 2×2 网格占左侧弹性区，大圆独立靠右 */
+  .dock-menu{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px}
+  .dock-menu button{
+    min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    white-space:nowrap;
+  }
+  .dock-menu button .di{font-size:20px;line-height:1}
+  .dock-menu button:active{border-color:var(--accent);color:var(--text)}
+  .dock-menu button.rec-long .di{color:var(--accent)}
+  .work-dock.recording-long .dock-menu button.rec-long{background:var(--red);border-color:var(--red);color:#fff}
+  .work-dock.recording-long .dock-menu button.rec-long .di{color:#fff}
+  /* v0.10.13：短录大圆键靠右，与四小格并排；长录中兼作 Mark：外观变橙框 ⚑，点一下打点 */
+  .dock-primary{flex:none;display:flex;align-items:center;justify-content:center}
+  .dock-rec-short{
+    width:84px;height:84px;flex:none;border-radius:50%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    background:var(--accent);color:#1a1206;font-size:11px;font-weight:700;
+    box-shadow:0 0 0 5px rgba(245,165,36,.12);position:relative;
+    -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none;
+  }
+  .dock-rec-short .di{font-size:27px;line-height:1}
+  .dock-rec-short small{font-size:8.5px;font-weight:600;opacity:.72;line-height:1.1}
+  .dock-rec-short.holding{background:var(--red);color:#fff;box-shadow:0 0 0 6px rgba(248,81,73,.12);animation:pulse 1.8s infinite;transform:scale(.97)}
+  /* 长录中：短录键切换为 Mark 键外观 */
+  .work-dock.recording-long .dock-rec-short{background:var(--accent-soft);border:2px solid var(--accent);color:var(--text)}
+  .work-dock.recording-long .dock-rec-short .di{color:var(--accent)}
+  .work-dock.recording-long .dock-rec-short small{color:var(--accent);opacity:1}
+  .work-dock.recording-long .dock-rec-short .mb{
+    position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;line-height:18px;
+    border-radius:20px;background:var(--accent);color:#1a1206;font-size:10px;font-weight:700;text-align:center;border:2px solid var(--bg);
+  }
+
+  .markbtn{
+    width:100%;display:flex;align-items:center;gap:12px;padding:14px;
+    background:linear-gradient(135deg,rgba(245,165,36,.16),rgba(245,165,36,.05));
+    border:1px solid rgba(245,165,36,.45);border-radius:14px;text-align:left;
+  }
+  .markbtn:active{transform:scale(.985);background:rgba(245,165,36,.22)}
+  .markbtn.disabled{opacity:.4;pointer-events:none}
+  .mb-ico{width:40px;height:40px;border-radius:12px;background:var(--accent);color:#1a1206;font-size:19px;display:flex;align-items:center;justify-content:center;flex:none}
+  .mb-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .mb-t b{font-size:14px;letter-spacing:.2px}
+  .mb-t small{font-size:10px;color:var(--muted);line-height:1.4}
+  .mb-cnt{font-size:12px;font-weight:700;color:var(--accent);background:rgba(245,165,36,.12);border-radius:20px;padding:4px 9px;min-width:26px;text-align:center}
+  .taggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .tag{
+    border:1px solid var(--line);background:var(--panel);border-radius:11px;
+    padding:10px 4px;font-size:11px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px;
+  }
+  .tag:active{transform:scale(.96)}
+  .tag .dot{width:7px;height:7px;border-radius:50%}
+  .tag.disabled{opacity:.35;pointer-events:none}
+  .tag.note-tag{border-style:dashed;color:var(--muted)}
+
+  .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .qbtn{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 4px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:6px}
+  .qbtn:active{border-color:var(--accent);color:var(--text)}
+  .qbtn span{font-size:18px}
+
+  .timeline{position:relative;padding-left:16px}
+  .timeline:before{content:"";position:absolute;left:4px;top:6px;bottom:6px;width:1px;background:var(--line)}
+  .titem{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 11px;margin-bottom:7px}
+  .titem.is-new{border-color:rgba(88,166,255,.55);box-shadow:0 0 0 1px rgba(88,166,255,.18),0 2px 12px rgba(88,166,255,.08)}
+  .titem .newtag{font-size:8px;font-weight:700;color:#fff;background:var(--blue,#58a6ff);border-radius:5px;padding:1px 5px;margin-left:6px;letter-spacing:.4px}
+  .titem:before{content:"";position:absolute;left:-16px;top:16px;width:8px;height:8px;border-radius:50%;background:var(--dim);border:2px solid var(--bg)}
+  .titem .row{display:flex;align-items:center;gap:8px}
+  .titem .kind{font-size:10px;font-weight:700}
+  .titem .ts{font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums;margin-left:auto;text-align:right;line-height:1.3}
+  .titem .ts b{display:block;color:var(--text);font-size:10.5px;font-weight:600}
+  .titem .ts small{display:block;font-size:9px;color:var(--dim)}
+  .titem .dots{font-size:13px;line-height:1;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:1px 7px;margin-left:6px;font-weight:700}
+  .titem .del{color:var(--dim);font-size:14px;padding:0 2px}
+  .titem .body{font-size:12px;margin-top:5px;line-height:1.5;color:var(--text)}
+  .titem .extra{font-size:10px;color:var(--muted);margin-top:4px}
+  .titem .loc{font-size:10px;color:var(--dim);margin-top:6px}
+  .titem .listen{margin-top:8px;width:100%;padding:8px 10px;border-radius:9px;border:1px solid rgba(245,165,36,.35);background:rgba(245,165,36,.07);color:var(--accent);font-size:11px;font-weight:700}
+  .titem .transcribe{margin-top:7px;width:100%;padding:8px 10px;border-radius:9px;border:1px solid rgba(88,166,255,.4);background:rgba(88,166,255,.07);color:#58a6ff;font-size:11px;font-weight:700}
+  .titem .tx-note{margin-top:6px;font-size:10px;color:#58a6ff;line-height:1.4}
+  .tx-banner{font-size:10px;color:var(--muted);line-height:1.65;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 9px;margin:-4px 0 10px}
+  .tx-seg{border:1px solid var(--line);border-radius:9px;padding:8px 9px;margin-bottom:8px;background:var(--panel)}
+  .tx-seg.low{border-color:rgba(248,81,73,.45)}
+  .tx-head{display:flex;align-items:center;gap:7px;margin-bottom:6px;flex-wrap:wrap}
+  .tx-head .t{font-size:10px;color:var(--accent);font-variant-numeric:tabular-nums;border:1px solid rgba(245,165,36,.4);border-radius:6px;padding:1px 6px}
+  .tx-head .tag{font-size:9px;color:#f85149}
+  .tx-head .ok{font-size:9px;color:#3fb950}
+  .tx-head .chk{margin-left:auto;font-size:9px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+  .tx-seg textarea{width:100%;min-height:52px;resize:vertical;font-size:11px;line-height:1.55;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 8px}
+  .tx-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:4px 0 10px}
+  .tx-tools button{padding:8px 5px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:10px;color:var(--muted)}
+  .tx-tools .warn{color:#f85149;border-color:rgba(248,81,73,.4)}
+  .deliver-switch{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:3px;margin:10px 0 0}
+  .deliver-switch button{flex:1;padding:8px 3px;border-radius:6px;font-size:10px;color:var(--muted);line-height:1.35}
+  .deliver-switch button.on{background:var(--accent);color:#1a1206;font-weight:700}
+  .titem .mark-body{color:var(--accent)}
+  .titem .thumb{width:100%;height:110px;object-fit:cover;border-radius:8px;margin-top:8px;display:block;cursor:zoom-in}
+  .mini{font-size:9px;color:var(--accent);border:1px solid rgba(245,165,36,.4);border-radius:20px;padding:2px 7px;margin-left:6px}
+  .photo-view{position:absolute;inset:0;background:rgba(4,7,11,.96);z-index:70;display:none;flex-direction:column;padding:16px}
+  .photo-view.show{display:flex}
+  .pv-top{display:flex;align-items:center;gap:10px;padding:6px 2px 12px}
+  .pv-top .x{width:30px;height:30px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:16px}
+  .pv-top .t{font-size:12px;color:var(--muted);flex:1}
+  .photo-view img{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:12px;background:#000}
+  .pv-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding-top:12px}
+  .pv-actions button{padding:12px;border-radius:12px;font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--panel2)}
+  .pv-actions .pri{background:var(--accent);color:#1a1206;border-color:var(--accent)}
+  .empty{border:1px dashed var(--line);border-radius:12px;padding:22px 10px;text-align:center;color:var(--dim);font-size:11px}
+  audio{width:100%;height:32px;margin-top:8px}
+
+  /* ---------- 手写笔：配对 / 连线标识 / 书写框架（v0.9） ---------- */
+  .ink-view{position:absolute;inset:0;background:rgba(4,7,11,.985);z-index:75;display:none;flex-direction:column;padding:12px 14px}
+  .ink-view.show{display:flex}
+  .ink-pen-badge{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--dim);border:1px solid var(--line);background:var(--panel2);border-radius:20px;padding:4px 9px;margin-left:auto;white-space:nowrap}
+  .ink-pen-badge.on{color:#3fb950;border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.08)}
+  .ink-pair{display:flex;flex-direction:column;min-height:0;flex:1;overflow-y:auto;padding-bottom:2px}
+  .pair-stage{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,#131a24,#0b0f14);padding:14px 10px;margin:4px 0 12px}
+  .pair-phone,.pair-pen{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:9px;color:var(--dim);flex:none}
+  .pair-phone .pp-body{width:56px;height:92px;border-radius:14px;border:1px solid var(--line);background:#0b1119;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--accent)}
+  .pair-pen .pp-body{width:32px;height:92px;border-radius:16px;border:1px solid var(--line);background:#0b1119;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--muted)}
+  .pair-link{flex:1;min-width:0;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 6px}
+  .pair-link i{display:block;width:100%;height:1px;background:repeating-linear-gradient(90deg,var(--dim) 0 5px,transparent 5px 10px)}
+  .pair-link b{font-size:9px;font-weight:600;color:var(--dim);white-space:nowrap}
+  .pair-link.on i{background:#3fb950;box-shadow:0 0 8px rgba(63,185,80,.5)}
+  .pair-link.on b{color:#3fb950}
+  .pair-link.scanning i{animation:dashmove .8s linear infinite}
+  @keyframes dashmove{to{background-position:10px 0}}
+  .pair-status{font-size:11px;color:var(--muted);line-height:1.6;margin:0 2px 10px}
+  .pair-status b{color:var(--text)}
+  .pair-devices{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+  .pair-dev{display:flex;align-items:center;gap:10px;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left}
+  .pair-dev .pd-i{width:32px;height:32px;border-radius:9px;background:rgba(163,113,247,.14);color:#a371f7;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
+  .pair-dev .pd-t{flex:1;min-width:0}
+  .pair-dev .pd-t b{display:block;font-size:12px}
+  .pair-dev .pd-t small{display:block;font-size:9px;color:var(--dim);margin-top:2px}
+  .pair-dev .pd-go{font-size:10px;font-weight:700;color:var(--accent);border:1px solid rgba(245,165,36,.45);border-radius:20px;padding:4px 10px;flex:none;background:rgba(245,165,36,.07)}
+  .pair-notes{font-size:10px;color:var(--dim);line-height:1.65;border-top:1px solid var(--line);padding-top:10px;margin-bottom:10px}
+  .pair-notes p{margin:0 0 5px}
+  .pair-notes .off{color:#f0883e}
+  .pair-steps{display:flex;flex-direction:column;gap:7px;margin:2px 0 12px}
+  .pair-steps>div{display:flex;align-items:flex-start;gap:8px;font-size:10px;color:var(--muted);line-height:1.5}
+  .pair-steps b{width:16px;height:16px;border-radius:50%;background:rgba(245,165,36,.14);color:var(--accent);font-size:9px;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+  .ink-write{display:flex;flex-direction:column;min-height:0;flex:1}
+  .ink-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:var(--dim);margin:2px 2px 8px}
+  .ink-count{color:var(--accent);font-weight:700;flex:none}
+  .ink-stage{position:relative;flex:1;min-height:150px;border:1px solid var(--line);border-radius:14px;background-color:#0b0f14;background-image:radial-gradient(rgba(255,255,255,.085) 1px,transparent 1px);background-size:18px 18px;overflow:hidden}
+  .ink-stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+  .ink-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .ink-tools button{padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font-size:10px}
+  .ink-tools button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .ink-save{display:flex;align-items:stretch;gap:7px;margin-top:9px}
+  .ink-form{display:flex;gap:4px;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--panel2);flex:none}
+  .ink-form button{padding:6px 7px;border-radius:6px;font-size:10px;color:var(--muted);white-space:nowrap}
+  .ink-form button.on{background:var(--accent);color:#1a1206;font-weight:700}
+  .ink-save .action{flex:1;margin:0;padding:10px 6px}
+  .titem .thumb.ink-thumb{height:96px;object-fit:contain;background:#0b0f14;border:1px solid var(--line)}
+
+  .audio-view{position:absolute;inset:0;background:rgba(4,7,11,.97);z-index:70;display:none;flex-direction:column;padding:16px}
+  .audio-view.show{display:flex}
+  .av-body{padding-top:6px;display:flex;flex-direction:column;min-height:0;flex:1}
+  .av-time{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-bottom:8px}
+  .av-track{position:relative;height:8px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);margin:6px 0 18px;cursor:pointer}
+  .av-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);border-radius:20px}
+  .av-head{position:absolute;top:50%;left:0;width:14px;height:14px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);border:2px solid var(--accent)}
+  .av-marker{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid #fff;transform:translate(-50%,-50%);cursor:pointer;z-index:2}
+  .av-ctrls{display:flex;align-items:center;justify-content:center;gap:16px}
+  .av-ctrls button{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--muted)}
+  .av-ctrls .play{width:56px;height:56px;border-radius:50%;background:var(--accent);color:#1a1206;border:none;font-size:20px;font-weight:700}
+  .av-marks{margin-top:22px;overflow:auto;flex:1}
+  .av-marks h4{font-size:11px;color:var(--dim);margin:0 0 10px;font-weight:400}
+  .av-mark{display:flex;gap:10px;align-items:baseline;padding:9px 11px;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;background:var(--panel);cursor:pointer}
+  .av-mark .t{font-size:11px;color:var(--accent);font-variant-numeric:tabular-nums;flex:none}
+  .av-mark .d{font-size:12px;color:var(--text);line-height:1.5}
+  .av-loc{font-size:10px;color:var(--dim);margin-top:6px}
+
+  .autosave{
+    margin:16px 0 6px;text-align:center;font-size:10px;line-height:1.7;
+    color:var(--green);background:rgba(63,185,80,.06);
+    border:1px solid rgba(63,185,80,.18);border-radius:10px;padding:9px 10px;
+  }
+
+  /* package */
+  .envhead{display:flex;gap:8px;margin-bottom:12px}
+  .pill{flex:1;text-align:center;padding:9px 4px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:11px;color:var(--muted)}
+  .pill b{display:block;color:var(--text);font-size:16px;margin-bottom:2px}
+  .code{
+    background:#0d1219;border:1px solid var(--line);border-radius:13px;padding:13px;
+    font-family:"SF Mono",Menlo,Consolas,monospace;font-size:10.5px;line-height:1.7;
+    white-space:pre-wrap;word-break:break-word;max-height:430px;overflow:auto;color:#b9c6d6;
+  }
+  .fmt-switch{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:2px}
+  .fmt-switch button{padding:4px 8px;border-radius:6px;font-size:9px;color:var(--muted)}
+  .fmt-switch button.on{background:var(--accent);color:#1a1206;font-weight:700}
+  .tip-box{margin-top:10px;background:var(--accent-soft);border:1px solid rgba(245,165,36,.28);border-radius:10px;padding:10px 12px;font-size:10px;color:#d9b27a;line-height:1.6}
+  .pathbox{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 12px;font-family:Menlo,monospace;font-size:10px;line-height:1.8;color:var(--muted);word-break:break-all}
+  .jk{color:var(--cyan)}.js{color:#a5d6a7}.jb{color:var(--purple)}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+  .action{padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-size:12px;font-weight:600}
+  .action.pri{background:var(--accent);color:#1a1206;border-color:var(--accent)}
+  .contract{margin-top:16px}
+  .crow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:11px}
+  .crow:last-child{border:0}
+  .crow span:first-child{color:var(--muted)}
+  .crow span:last-child{text-align:right;max-width:64%}
+
+  /* settings */
+  .setrow{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 12px;display:flex;align-items:center;gap:12px}
+  .setinfo{flex:1;min-width:0}
+  .setname{font-size:12px;font-weight:600}
+  .setdesc{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .toggle{width:44px;height:25px;border-radius:20px;background:var(--panel3);border:1px solid var(--line);flex:none;position:relative;transition:background .2s}
+  .toggle span{position:absolute;left:2px;top:2px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+  .toggle.on{background:var(--accent);border-color:var(--accent)}
+  .toggle.on span{transform:translateX(19px);background:#1a1206}
+  .setnote{font-size:10px;color:var(--dim);line-height:1.6;margin-top:8px;padding-left:2px}
+
+  /* specs */
+  .spec{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:7px;display:flex;gap:10px}
+  .spec .n{width:20px;height:20px;border-radius:6px;background:var(--panel3);color:var(--muted);font-size:10px;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+  .spec .c{flex:1}
+  .spec .c .t{font-size:12px;font-weight:600}
+  .spec .c .d{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .spec .st{font-size:9px;color:var(--accent);border:1px solid rgba(245,165,36,.3);border-radius:20px;padding:3px 6px;height:fit-content;white-space:nowrap}
+
+  /* toast & modal */
+  #toast{
+    position:absolute;left:50%;bottom:92px;transform:translate(-50%,14px);
+    background:#e6edf3;color:#111820;padding:10px 16px;border-radius:22px;font-size:11px;font-weight:600;
+    opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:86%;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .mask{position:absolute;inset:0;background:rgba(4,7,11,.72);backdrop-filter:blur(4px);z-index:60;display:none;align-items:flex-end;padding:14px}
+  .mask.show{display:flex}
+  .sheet{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;animation:up .2s ease}
+  @keyframes up{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+  .sheet h3{margin:0 0 14px;font-size:15px}
+  /* v0.10.3：文字笔记对话框接近全屏 */
+  .sheet.sheet-lg{height:80vh;min-height:440px;display:flex;flex-direction:column;padding:22px}
+  .sheet.sheet-lg h3{font-size:18px;margin-bottom:18px}
+  .sheet.sheet-lg .txt{flex:1;min-height:200px;font-size:15px;line-height:1.7;margin-bottom:14px}
+  /* v0.10.4：长录音常驻浮标——缩到状态栏正中，不再遮挡标题行 */
+  .rec-float{
+    position:absolute;top:7px;left:50%;transform:translateX(-50%);z-index:90;
+    display:none;align-items:center;gap:6px;white-space:nowrap;
+    background:rgba(11,15,20,.94);border:1px solid var(--red);border-radius:18px;
+    padding:3px 8px;box-shadow:0 4px 16px rgba(0,0,0,.5);font-size:10px;color:var(--text)
+  }
+  .rec-float.show{display:flex}
+  .rec-float .d{width:7px;height:7px;border-radius:50%;background:var(--red);animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .rec-float .t{font-variant-numeric:tabular-nums;font-weight:700;color:var(--red)}
+  .rec-float .stop{border:1px solid var(--red);color:var(--red);border-radius:14px;padding:2px 7px;font-size:10px;font-weight:700}
+  .field{display:block;font-size:10px;color:var(--muted);margin-bottom:6px}
+  .inp,.txt{
+    width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:11px 12px;font-size:13px;outline:none;margin-bottom:12px;
+  }
+  .inp:focus,.txt:focus{border-color:var(--accent)}
+  .txt{min-height:78px;resize:none}
+  .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px}
+  .choice{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:9px 4px;font-size:10px;text-align:center;color:var(--muted)}
+  .choice.sel{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .choice span{display:block;font-size:17px;margin-bottom:4px}
+  .sheetbtn{width:100%;padding:12px;border-radius:11px;background:var(--accent);color:#1a1206;font-weight:700;font-size:13px}
+  .cancel{width:100%;padding:9px;margin-top:6px;color:var(--muted);font-size:11px}
+
+  .footnote{font-size:10px;color:var(--dim);text-align:center;margin-top:20px;line-height:1.6}
+
+  /* ===== iPhone Duo 桌面配置（内屏展开）=====
+     依据 iOS 27：控制项 / Dock / 导航移到侧边；展开时左侧「今天概览」小工具卷轴；
+     状态收进角落圆形系统；动态岛竖置侧面；中间最大化用于内容。
+     与外屏（合上）共用同一套内容与组件，只是布局切换，不另做一套界面。 */
+  .duo-rail{display:none}
+  .duo-toggle{
+    position:absolute;top:50%;right:0;z-index:30;transform:translateY(-50%);
+    writing-mode:vertical-rl;font-size:9px;letter-spacing:1px;color:var(--muted);
+    padding:9px 3px;border:1px solid var(--line);border-right:0;
+    border-radius:10px 0 0 10px;background:var(--panel);
+  }
+  .duo-toggle b{color:var(--accent)}
+
+  .phone.duo{
+    width:min(100%,1080px);height:min(940px,calc(100vh - 32px));
+    display:grid;grid-template-columns:212px 1fr;grid-template-rows:1fr;border-radius:24px;
+  }
+  .phone.duo>.statusbar,.phone.duo>.tabbar{display:none}
+  .phone.duo>#screens{grid-column:2;grid-row:1;min-height:0}
+  .phone.duo.recording .statusbar{display:none}
+
+  .phone.duo .duo-rail{
+    grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:14px;
+    padding:16px 14px;overflow-y:auto;scrollbar-width:thin;
+    background:linear-gradient(180deg,#121922,#0d131b);border-right:1px solid var(--line);
+  }
+  /* 角落圆形状态系统 */
+  .duo-corner{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .duo-corner .sys{display:flex;gap:5px;align-items:center}
+  .duo-corner .sys i{width:6px;height:6px;border-radius:50%;background:var(--dim);display:block}
+  .duo-corner .sys i:first-child{background:var(--green)}
+  .duo-corner .bat{font-size:9px}
+  /* 竖置动态岛 */
+  .duo-island{
+    align-self:flex-start;min-height:58px;width:30px;
+    display:flex;align-items:center;justify-content:center;
+    background:#05080c;border:1px solid var(--line);border-radius:18px;
+    writing-mode:vertical-rl;letter-spacing:1.5px;color:var(--dim);font-size:9px;
+  }
+  .duo-island .lid{font-size:10px;color:var(--muted)}
+  .phone.duo.recording .duo-island{border-color:var(--red);box-shadow:0 0 0 4px rgba(248,81,73,.1)}
+  .phone.duo.recording .duo-island .lid{color:var(--red);animation:pulseText 1.4s infinite}
+  @keyframes pulseText{50%{opacity:.35}}
+  /* 今天概览：可自订小工具的直式卷轴 */
+  .duo-glance{display:flex;flex-direction:column;gap:8px}
+  .duo-glance h4{margin:0;font-size:9px;letter-spacing:1.6px;color:var(--accent);font-weight:700}
+  .glance-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+  .glance-card .gt{font-size:9px;color:var(--muted);letter-spacing:.5px}
+  .glance-card .gv{font-size:19px;font-weight:300;color:var(--text);font-variant-numeric:tabular-nums;margin-top:3px}
+  .glance-card .gv small{font-size:9px;color:var(--dim);font-weight:400}
+  .glance-card.hi{border-color:rgba(245,165,36,.45);background:linear-gradient(135deg,rgba(245,165,36,.12),transparent)}
+  /* 侧边 Dock（导航）——复用 .tab，go() 会同时高亮两组 */
+  .duo-dock{display:flex;flex-direction:column;gap:5px;margin-top:auto}
+  .duo-dock .tab{
+    display:flex;flex-direction:row;align-items:center;gap:10px;justify-content:flex-start;
+    padding:9px 11px;border-radius:11px;font-size:11px;border:1px solid transparent;
+  }
+  .duo-dock .tab .ti{font-size:16px}
+  .duo-dock .tab.on{background:var(--accent-soft);border-color:rgba(245,165,36,.4)}
+  /* v0.10.7：侧边控制项对齐手机页 5 键——短录大圆键独立一行 + 长录/打字/手写/拍照 2×2 网格 */
+  .duo-ctrl{display:none;flex-direction:column;align-items:center;gap:9px}
+  .phone.duo[data-screen="work"] .duo-ctrl{display:flex}
+  .phone.duo[data-screen="work"] .duo-dock{margin-top:0}
+  /* 短录大圆键（84px），长录中切换为 Mark 键外观（与页内 .dock-rec-short 一致） */
+  .duo-rec-short{
+    width:84px;height:84px;border-radius:50%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    background:var(--accent);color:#1a1206;font-size:10px;font-weight:700;
+    box-shadow:0 0 0 5px rgba(245,165,36,.12);position:relative;
+    -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none;
+  }
+  .duo-rec-short .di{font-size:26px;line-height:1}
+  .duo-rec-short small{font-size:8px;font-weight:600;opacity:.72;line-height:1.1}
+  .duo-rec-short.holding{background:var(--red);color:#fff;box-shadow:0 0 0 6px rgba(248,81,73,.12);animation:pulse 1.8s infinite}
+  .phone.duo.recording-long .duo-rec-short{background:var(--accent-soft);border:2px solid var(--accent);color:var(--text)}
+  .phone.duo.recording-long .duo-rec-short .di{color:var(--accent)}
+  .phone.duo.recording-long .duo-rec-short small{color:var(--accent);opacity:1}
+  .phone.duo.recording-long .duo-rec-short .mb{
+    position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;line-height:18px;
+    border-radius:20px;background:var(--accent);color:#1a1206;font-size:10px;font-weight:700;text-align:center;border:2px solid var(--bg);
+  }
+  /* 四个等宽小键 2×2：长录 / 打字 / 手写 / 拍照 */
+  .duo-mini{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}
+  .duo-mini button{
+    min-height:46px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--muted);font-size:10px;font-weight:700;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
+  }
+  .duo-mini button .di{font-size:18px;line-height:1;color:var(--accent)}
+  .duo-mini button:active{border-color:var(--accent);color:var(--text)}
+  .phone.duo.recording-long .duo-mini button.rec-long{background:var(--red);border-color:var(--red);color:#fff}
+  .phone.duo.recording-long .duo-mini button.rec-long .di{color:#fff}
+  /* Duo 模式下采集页的控制项已在侧边，页内 dock 不再重复 */
+  .phone.duo #s-work .work-dock{display:none}
+  .phone.duo #s-work{padding-bottom:20px}
+  /* Duo 模式下弹层只覆盖内容区，侧边 Dock / 今天概览保持可见 */
+  .phone.duo .mask,.phone.duo .photo-view,.phone.duo .audio-view,.phone.duo .ink-view{left:212px}
+  .phone.duo #toast{left:calc(50% + 106px)}
+
+  /* 放宽到 560px：覆盖大屏 iPhone、Duo 外屏(452px)等，避免保留居中手机外框导致右侧被裁 */
+  @media(max-width:560px){
+    body{padding:0;overflow-x:hidden}
+    .phone{width:100%;height:100vh;border:0;border-radius:0}
+    #s-work{padding-left:14px;padding-right:14px}
+    .titem .row{min-width:0}
+    .titem .ts{min-width:0}
+    .mid-note .scene{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+    .phone.duo{width:100%;height:100vh;border:0;border-radius:0;grid-template-columns:156px 1fr}
+    .phone.duo .duo-rail{padding:12px 10px}
+    .phone.duo .mask,.phone.duo .photo-view,.phone.duo .audio-view,.phone.duo .ink-view{left:156px}
+    .phone.duo #toast{left:calc(50% + 78px)}
+  }
+
+  /* ===== 设备形态验证页（views.html 用 iframe 加载 ?shape=xxx）=====
+     形态由 URL 锁定：铺满 iframe、去掉手机外框、隐藏切换开关，避免相互干扰。 */
+  body.shape-locked{padding:0;display:block;background:var(--bg)}
+  body.shape-locked .phone,
+  body.shape-locked .phone.duo{
+    width:100%;max-width:none;height:100vh;max-height:none;
+    border:0;border-radius:0;box-shadow:none;
+  }
+  body.shape-locked .duo-toggle{display:none!important}
+  body.shape-locked [data-act="toggle-duo"]{display:none!important}
+  /* v0.10.9：内屏横向（打横全屏）= 左完整 1x 采集页 + 右「显示器」双栏。
+     旧 Duo 侧栏在 inner-h 不再使用，仅 inner-v 保留。 */
+  body.shape-locked[data-shape="inner-h"] .phone{
+    display:grid;grid-template-columns:1fr 1fr;grid-template-rows:44px 1fr 74px;
+  }
+  body.shape-locked[data-shape="inner-h"] .statusbar{grid-column:1;grid-row:1}
+  body.shape-locked[data-shape="inner-h"] #screens{grid-column:1;grid-row:2}
+  body.shape-locked[data-shape="inner-h"] .tabbar{
+    position:static;grid-column:1;grid-row:3;height:auto;left:auto;right:auto;bottom:auto;
+  }
+  body.shape-locked[data-shape="inner-h"] .duo-rail{display:none}
+  body.shape-locked[data-shape="inner-h"] .display-monitor{
+    display:flex;grid-column:2;grid-row:1/4;flex-direction:column;min-height:0;min-width:0;
+    border-left:1px solid var(--line);background:var(--bg);
+  }
+  body.shape-locked[data-shape="inner-h"] #toast{left:25%}
+  body.shape-locked[data-shape="inner-h"] .rec-float{left:25%}
+  body.shape-locked[data-shape="inner-h"] .mask,
+  body.shape-locked[data-shape="inner-h"] .photo-view,
+  body.shape-locked[data-shape="inner-h"] .audio-view,
+  body.shape-locked[data-shape="inner-h"] .ink-view{right:50%}
+  /* 显示器面板样式：默认隐藏，仅 inner-h 下展开 */
+  .display-monitor{display:none;flex-direction:column;min-width:0;min-height:0}
+  .dm-head{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .dm-title{font-size:12px;font-weight:700;color:var(--text)}
+  .dm-sub{font-size:10px;color:var(--muted)}
+  .dm-tabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .dm-tab{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--muted);font-size:11px}
+  .dm-tab span{font-size:14px}
+  .dm-tab.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .dm-body{flex:1;min-height:0;overflow-y:auto;padding:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .dm-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .dm-img{width:100%;max-height:210px;object-fit:cover;border-radius:10px;display:block;margin-bottom:12px}
+  .dm-img-ph{height:150px;border-radius:10px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:44px;color:var(--dim);margin-bottom:12px}
+  .dm-kicker{font-size:10px;letter-spacing:1px;color:var(--accent);font-weight:700}
+  .dm-h{font-size:15px;font-weight:700;margin:6px 0 4px}
+  .dm-meta{font-size:11px;color:var(--muted);line-height:1.5}
+  .dm-proj{font-size:10px;color:var(--dim);margin-top:8px}
+  .dm-fields{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+  .dm-f{border-top:1px solid var(--line);padding-top:8px}
+  .dm-f b{display:block;font-size:10px;color:var(--accent);margin-bottom:3px}
+  .dm-f span{font-size:11px;color:var(--muted);line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .dm-empty{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:12px;line-height:1.6;padding:20px}
+  /* v0.10.10：内屏竖向 inner-v 改成跟 1x 一样的三段式（状态栏/时间线/5键/底部导航），铺满 720×1000。
+     不再走 Duo 侧栏，故此处无专属规则 —— 沿用 1x 基础布局；折痕由 views.html 外框保留。 */
+  /* 半分屏：宽度有限，可用区域收紧内边距 */
+  body.shape-locked[data-shape="split"] #s-work{padding-left:12px;padding-right:12px}
+  body.shape-locked[data-shape="split"] .screen{padding-left:12px;padding-right:12px}
+  /* v0.10.8：外屏 cover —— 唯一改动：底部导航移到右侧竖排（图标+文字），画面其余部分照直板 1x。
+     全部规则严格限定 data-shape="cover"，1x / inner-h / inner-v / split 与真机普通布局均不受影响。 */
+  body.shape-locked[data-shape="cover"] .tabbar{
+    left:auto;right:0;top:0;bottom:0;width:64px;height:auto;
+    display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;
+    grid-template-columns:none;padding:0 0 18px;border-top:0;border-left:1px solid var(--line);
+  }
+  body.shape-locked[data-shape="cover"] .tabbar .tab{
+    flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:5px;padding:10px 0;font-size:10px;
+  }
+  body.shape-locked[data-shape="cover"] .tabbar .tab .ti{font-size:20px}
+  /* 内容区右侧让出导航宽度、底部不再给横排导航留空；左右留白对称，避免内容偏右 */
+  body.shape-locked[data-shape="cover"] .statusbar{padding-left:18px;padding-right:82px}
+  body.shape-locked[data-shape="cover"] .screen{padding-left:18px;padding-right:82px;padding-bottom:24px}
+  body.shape-locked[data-shape="cover"] #s-work{padding-left:18px;padding-right:82px;padding-bottom:22px}
+  /* 居中浮层与遮罩避开右侧导航 */
+  body.shape-locked[data-shape="cover"] #toast{left:calc(50% - 32px)}
+  body.shape-locked[data-shape="cover"] .rec-float{left:calc(50% - 32px)}
+  body.shape-locked[data-shape="cover"] .mask,
+  body.shape-locked[data-shape="cover"] .photo-view,
+  body.shape-locked[data-shape="cover"] .audio-view,
+  body.shape-locked[data-shape="cover"] .ink-view{right:64px}
+  /* v0.10.14：浏览器改稿时把 cover 锁成 iPhone 18 Pro 等比竖框（1206×2622 ≈ 9:19.5），
+     按窗口高度等比缩放居中，电脑窗口再宽也不横向拉宽；仅浏览器预览，不影响真机全屏。 */
+  body.shape-locked[data-shape="cover"]{display:flex;align-items:center;justify-content:center;padding:24px}
+  body.shape-locked[data-shape="cover"] .phone{
+    width:min(calc((100vh - 48px) * 1206 / 2622), 100%, 430px);
+    height:min(100vh - 48px, calc((100vw - 48px) * 2622 / 1206));
+    aspect-ratio:1206 / 2622;
+    border:1px solid var(--line);border-radius:34px;box-shadow:var(--shadow);
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="brand" id="status-brand">Any Note</span>
+    <div class="dots"><i></i><i></i><i></i><span style="margin-left:4px">● 83%</span></div>
+  </div>
+
+  <button class="duo-toggle" data-act="toggle-duo" id="duo-toggle" title="切换外屏 / 内屏桌面配置">⤡ <b>外屏</b></button>
+
+  <!-- iPhone Duo 侧边栏：状态圆点 + 竖置动态岛 + 今天概览 + Dock + 采集控制 -->
+  <aside class="duo-rail" id="duo-rail">
+    <div class="duo-corner">
+      <span id="duo-clock">9:41</span>
+      <span class="sys"><i></i><i></i><i></i><span class="bat" id="duo-bat">● 83%</span></span>
+    </div>
+    <div class="duo-island" id="duo-island"><span class="lid" id="duo-island-txt">Any Note</span></div>
+    <div class="duo-glance">
+      <h4>今天概览</h4>
+      <div class="glance-card hi"><div class="gt">当前录音</div><div class="gv" id="g-rec">00:00</div></div>
+      <div class="glance-card"><div class="gt">今日采集</div><div class="gv" id="g-items">0 <small>条</small></div></div>
+      <div class="glance-card"><div class="gt">进行中专案</div><div class="gv" id="g-proj">0 <small>个</small></div></div>
+    </div>
+    <div class="duo-ctrl">
+      <button class="duo-rec-short" id="duo-short-btn" data-short-rec aria-label="按住短录音，松手结束；长录中点一下打 Mark">
+        <span class="di" id="duo-short-di">🎙</span><span id="duo-short-label">短录</span><small id="duo-short-sub">按住即录</small>
+        <span class="mb" id="duo-mb-cnt" style="display:none">0</span>
+      </button>
+      <div class="duo-mini">
+        <button class="rec-long" id="duo-rec-btn" data-act="toggle-rec"><span class="di" id="duo-rec-di">●</span><span id="duo-rec-label">长录</span></button>
+        <button data-act="add-note"><span class="di">⌨</span>打字</button>
+        <button data-act="open-ink"><span class="di">✎</span>手写</button>
+        <button data-act="take-photo"><span class="di">▣</span>拍照</button>
+      </div>
+    </div>
+    <nav class="duo-dock">
+      <button class="tab on" data-tab="home"><span class="ti">▦</span>首页</button>
+      <button class="tab" data-tab="projects"><span class="ti">📁</span>专案</button>
+      <button class="tab" data-tab="package"><span class="ti">▤</span>文件</button>
+      <button class="tab" data-tab="settings"><span class="ti">⚙</span>设置</button>
+    </nav>
+  </aside>
+
+  <div id="screens">
+    <!-- 会话列表 -->
+    <section class="screen active" id="s-home">
+      <div class="eyebrow">随手记</div>
+      <h1>现在要记什么？</h1>
+      <p class="sub">不选场景、不选客户 · 记完由 AI 归类</p>
+
+      <div class="quickadd" style="margin-top:16px">
+        <button class="qa-main" data-act="new-session">＋ 随手记一条</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin:18px 0 18px;line-height:1.6">点一下直接进录音画面 · 要归到某个专案就点下面的专案</div>
+
+      <div class="section">
+        <div class="section-head"><h3>常记的专案</h3><span data-act="go-projects" style="font-size:10px;color:var(--accent)">全部专案 ›</span></div>
+        <div id="home-projects"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><h3>收件箱 · 待归类</h3><span id="inbox-count" style="font-size:10px;color:var(--dim)"></span></div>
+        <div id="inbox-list"></div>
+      </div>
+      <div class="footnote">随手记 · 原型 v0.10.13 · 2026-12-10 · 录入区改一大四小：左 2×2 拍照/手写/长录/打字，右侧大圆短录（长录中切 Mark）<br>数据暂存浏览器，正式版写入 iCloud 目录；本版不支持离线书写同步</div>
+    </section>
+
+    <!-- 专案：全部列表，点进去直接开始记 -->
+    <section class="screen" id="s-projects">
+      <div class="eyebrow">Projects</div>
+      <h1>专案</h1>
+      <p class="sub">一个专案 = iCloud 里的一个文件夹 · 点进去直接开始记</p>
+
+      <div class="quickadd" style="margin-top:16px">
+        <button class="qa-main" data-act="new-project">＋ 新建专案</button>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><h3>全部专案</h3><span id="projects-count" style="font-size:10px;color:var(--dim)"></span></div>
+        <div id="projects-all"></div>
+      </div>
+
+      <div class="section" id="archived-sec" style="display:none;margin-top:18px">
+        <div class="section-head"><h3>已归档</h3><span id="archived-count" style="font-size:10px;color:var(--dim)"></span></div>
+        <div id="archived-all"></div>
+        <div style="font-size:10px;color:var(--dim);line-height:1.6;margin:8px 2px 0">归档只是从列表隐藏，资料一条不少 · 可随时恢复</div>
+      </div>
+    </section>
+
+    <!-- 版本更新：从设置进入 -->
+    <section class="screen" id="s-versions">
+      <div class="workhead" style="margin-top:0">
+        <button class="back" data-act="go-settings">‹</button>
+        <div class="tt"><div class="name plain" style="font-size:16px">版本更新</div><div class="meta">每版改了什么 · 倒序排列</div></div>
+      </div>
+      <div id="changelog"></div>
+      <div class="footnote">只列已经落到原型上的改动；想法与待办在「讨论记录 / 进度」里</div>
+    </section>
+
+    <!-- 采集工作区：上看标题与录音状态 / 中滚动时间线 / 下固定操作 -->
+    <section class="screen" id="s-work">
+      <div class="work-top">
+        <div class="workhead">
+          <div class="tt"><div class="name" id="w-name" data-act="rename-session"></div><div class="meta" id="w-meta"></div></div>
+          <button class="badge" id="w-proj" data-act="move-project" style="max-width:96px;overflow:hidden;text-overflow:ellipsis"></button>
+        </div>
+
+        <div class="rec-card" id="rec-card">
+          <div class="rec-time" id="rec-time">00:00</div>
+          <div class="rec-status"><div class="rec-mode" id="rec-mode">准备就绪</div></div>
+          <button class="pen-chip" id="pen-chip" data-act="open-ink" aria-label="手写笔状态，点开配对"><i></i><span id="pen-chip-t">✎ 未配笔</span></button>
+        </div>
+      </div>
+
+      <!-- v0.10.1：采集页默认显示「收集结果摘要」，流水细节移到全屏浏览页 -->
+      <div class="work-mid">
+        <div class="sum-card" id="sum-card"></div>
+        <div class="autosave" id="autosave">✓ 已自动保存</div>
+      </div>
+
+      <div class="work-dock" id="work-dock">
+        <div class="dock-menu">
+          <button data-act="take-photo"><span class="di">▣</span>拍照</button>
+          <button data-act="open-ink"><span class="di">✎</span>手写</button>
+          <button class="rec-long" id="rec-btn" data-act="toggle-rec"><span class="di">●</span><span id="rec-btn-label">长录</span></button>
+          <button data-act="add-note"><span class="di">⌨</span>打字</button>
+        </div>
+        <div class="dock-primary">
+          <button class="dock-rec-short" id="short-btn" data-short-rec aria-label="按住短录音，松手结束；长录中点一下打 Mark">
+            <span class="di" id="short-btn-di">🎙</span><span id="short-btn-label">短录</span><small id="short-btn-sub">按住即录</small>
+            <span class="mb" id="mb-cnt" style="display:none">0</span>
+          </button>
+        </div>
+      </div>
+      <input type="file" id="file-input" accept="image/*" capture="environment" style="display:none">
+    </section>
+
+    <!-- v0.10.1：全屏只读浏览 · 从摘要卡各数字进入，按类型筛选当前专案 -->
+    <section class="screen" id="s-browse">
+      <div class="workhead" style="margin-top:0">
+        <button class="back" data-act="go-work">‹</button>
+        <div class="tt"><div class="name plain" id="bw-title" style="font-size:16px">全部流水记录</div><div class="meta" id="bw-meta"></div></div>
+      </div>
+      <div class="bw-filter" id="bw-filter"></div>
+      <div class="timeline" id="bw-list"></div>
+      <div class="footnote">只读浏览 · 返回回到采集页 · 范围：当前工作专案</div>
+    </section>
+
+    <!-- 这条记录的文件 -->
+    <section class="screen" id="s-package">
+      <div class="eyebrow">Record File</div>
+      <h1>这条记录的 .md</h1>
+      <p class="sub" id="pkg-sub">内容实时写进 iCloud 目录，这里只是预览</p>
+      <div class="envhead" id="pkg-stats"></div>
+      <button class="action" data-act="purpose-current" style="width:100%;margin-top:8px">🎯 设置本专案「给 AI 的输出目的」</button>
+      <div class="section-head" style="margin-top:14px"><h3>交给 AI 的形态</h3></div>
+      <div class="deliver-switch" id="deliver-switch">
+        <button data-deliver="text">只要文字稿</button>
+        <button data-deliver="both" class="on">文字稿＋原音频</button>
+        <button data-deliver="audio">只要原语音</button>
+      </div>
+      <div class="tip-box" id="deliver-tip" style="margin-top:9px"></div>
+      <div class="section-head"><h3 id="code-title">给 AI 的任务包 · Markdown</h3>
+        <div class="fmt-switch"><button class="on" data-fmt="md">Markdown</button><button data-fmt="json">JSON</button></div>
+      </div>
+      <div class="code" id="pkg-code"></div>
+      <div class="actions">
+        <button class="action pri" data-act="copy">复制给 AI</button>
+        <button class="action" data-act="download">下载文件</button>
+      </div>
+      <div class="tip-box">照片和音频请作为附件一起上传给 AI；任务包里只写引用和时间点，不嵌二进制内容。</div>
+
+      <div class="section" style="margin-top:18px">
+        <div class="section-head"><h3>邮件发送</h3><span style="font-size:10px;color:var(--dim)">最多 3 个收件人</span></div>
+        <label class="field">收件人 1</label><input class="inp" id="mail-to1" type="email" placeholder="name@example.com" autocomplete="off">
+        <label class="field" style="margin-top:8px">收件人 2（可选）</label><input class="inp" id="mail-to2" type="email" placeholder="name@example.com" autocomplete="off">
+        <label class="field" style="margin-top:8px">收件人 3（可选）</label><input class="inp" id="mail-to3" type="email" placeholder="name@example.com" autocomplete="off">
+        <label class="field" style="margin-top:12px">定时发送（可选 · 本机时间）</label><input class="inp" id="mail-at" type="datetime-local">
+        <div class="actions" style="grid-template-columns:1fr 1fr">
+          <button class="action" data-act="mail-now">立即写邮件</button>
+          <button class="action pri" data-act="mail-schedule">设定定时发送</button>
+        </div>
+        <div class="setnote" id="mail-status" style="margin-top:10px"></div>
+        <div class="tip-box">原型说明：「立即写邮件」会打开系统邮件草稿；「定时发送」只把设定保存在本机，正式版需后台任务或「快捷指令」在到点时真正寄出。邮件正文自动带上上面的任务包文本。</div>
+      </div>
+      <div class="section-head" style="margin-top:18px"><h3>保存位置</h3></div>
+      <div class="pathbox" id="pkg-path"></div>
+      <div class="contract">
+        <div class="section-head"><h3>输出契约摘要</h3></div>
+        <div id="contract-list"></div>
+      </div>
+      <div class="footnote">信封是唯一交付物 · 不做多 AI 比对与适配<br>未知信息标记「待确认」，不猜测</div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="screen" id="s-settings">
+      <div class="eyebrow">Settings</div>
+      <h1>设置</h1>
+      <p class="sub">采集偏好与规格确认</p>
+      <div class="section">
+        <div class="section-head"><h3>采集偏好</h3></div>
+        <div class="setrow" id="geo-row">
+          <div class="setinfo">
+            <div class="setname">📍 记录地理位置</div>
+            <div class="setdesc">每条采集自动附上位置 · 属于敏感信息，可随时关闭</div>
+          </div>
+          <button class="toggle on" id="geo-toggle" data-act="toggle-geo" aria-label="切换位置记录"><span></span></button>
+        </div>
+        <div class="setnote" id="geo-note">当前：开启 · 新采集会记录位置；关闭后不再记录，已有记录不受影响</div>
+      </div>
+      <div class="section">
+        <div class="section-head"><h3>交给 AI</h3></div>
+        <label class="field">AI 收件邮箱（专案「交给 AI」一键用）</label>
+        <input class="inp" id="ai-mail" type="email" placeholder="name@example.com" autocomplete="off">
+        <div class="setnote" id="ai-mail-note">只影响专案页的「🤖 交给 AI」；文件页的 3 个收件人仍单独设置</div>
+      </div>
+      <div class="section">
+        <div class="section-head"><h3>关于 AI Any Note</h3></div>
+        <div class="setrow" data-act="go-versions" style="cursor:pointer">
+          <div class="setinfo">
+            <div class="setname">📋 版本更新</div>
+            <div class="setdesc">当前 v0.10.13 · 看每个版本改了什么</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+        <div class="setrow" data-act="storage-info" style="cursor:pointer;margin-top:8px">
+          <div class="setinfo">
+            <div class="setname">☁️ 文件存在哪</div>
+            <div class="setdesc">iCloud Drive · 项目速记/采集 · 一个专案一个文件夹</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+        <div class="setrow" data-act="mail-setup" style="cursor:pointer;margin-top:8px">
+          <div class="setinfo">
+            <div class="setname">✉️ 收件人邮箱 / 定时发送</div>
+            <div class="setdesc">给 AI 的任务包可以定时发到指定邮箱</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+        <div class="setrow" data-act="toggle-duo" style="cursor:pointer;margin-top:8px">
+          <div class="setinfo">
+            <div class="setname">🛰 预览 iPhone Duo 桌面配置</div>
+            <div class="setdesc">侧边 Dock / 控制项 + 今天概览，看宽屏与折叠形态</div>
+          </div>
+          <span class="chev">›</span>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-head"><h3>12 项规格确认</h3></div>
+        <div id="spec-list"></div>
+        <div class="footnote">默认决策来自规格确认书 v0.1 · 在对话中告诉我哪些要改</div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab on" data-tab="home"><span class="ti">▦</span>首页</button>
+    <button class="tab" data-tab="projects"><span class="ti">📁</span>专案</button>
+    <button class="tab" data-tab="package"><span class="ti">▤</span>文件</button>
+    <button class="tab" data-tab="settings"><span class="ti">⚙</span>设置</button>
+  </nav>
+
+  <!-- v0.10.9：打横全屏 inner-h 右侧「显示器」——照片 / 手写 / AI 回复，有新内容才切 -->
+  <aside class="display-monitor" id="display-monitor">
+    <div class="dm-head"><span class="dm-title">显示器 · 最新一条</span><span class="dm-sub" id="dm-sub">—</span></div>
+    <div class="dm-tabs">
+      <button class="dm-tab" data-dm="photo"><span>▣</span>照片</button>
+      <button class="dm-tab" data-dm="ink"><span>✎</span>手写</button>
+      <button class="dm-tab on" data-dm="ai"><span>✦</span>AI 回复</button>
+    </div>
+    <div class="dm-body" id="dm-body"></div>
+  </aside>
+
+  <div id="toast"></div>
+  <!-- v0.10.3：长录音常驻浮标——打开笔记/拍照/手写浮层时也能看计时、点此停止 -->
+  <div class="rec-float" id="rec-float">
+    <span class="d"></span><span>长录中</span><span class="t" id="rec-float-t">00:00</span>
+    <button class="stop" id="rec-float-stop">■ 停止</button>
+  </div>
+  <div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
+  <div class="photo-view" id="photo-view">
+    <div class="pv-top"><button class="x" data-act="close-photo">×</button><span class="t" id="pv-title">照片检查</span></div>
+    <img id="pv-img" alt="照片预览">
+    <div class="pv-actions">
+      <button class="pri" data-act="retake-current">📷 糊了，重拍</button>
+      <button data-act="save-photo">下载这张</button>
+      <button data-act="close-photo">看起来清楚，关闭</button>
+    </div>
+  </div>
+  <div class="audio-view" id="audio-view">
+    <div class="pv-top"><button class="x" data-act="close-audio">×</button><span class="t" id="av-title">录音回听</span></div>
+    <div class="av-body">
+      <div class="av-time"><span id="av-cur">00:00</span><span id="av-dur">00:00</span></div>
+      <div class="av-track" id="av-track"><div class="av-fill" id="av-fill"></div><div class="av-head" id="av-head"></div></div>
+      <div class="av-ctrls">
+        <button data-act="skip-back">↶ 10 秒</button>
+        <button class="play" id="av-play" data-act="toggle-play">▶</button>
+        <button data-act="skip-fwd">10 秒 ↷</button>
+      </div>
+      <div class="av-marks" id="av-marks"></div>
+    </div>
+  </div>
+
+  <!-- 手写笔：配对 → 连线 → 单次书写（本版不做离线书写同步） -->
+  <div class="ink-view" id="ink-view">
+    <div class="pv-top">
+      <button class="x" data-act="close-ink">×</button>
+      <span class="t" id="ink-title">手写 · 单次记录</span>
+      <button class="ink-pen-badge" id="ink-pen-badge" data-act="pen-pair">✎ 未配笔</button>
+    </div>
+
+    <div class="ink-pair" id="ink-pair">
+      <div class="pair-stage">
+        <div class="pair-phone"><div class="pp-body">◉</div><small>这台 iPhone</small></div>
+        <div class="pair-link" id="pair-link"><i></i><b id="pair-link-t">未连线</b></div>
+        <div class="pair-pen"><div class="pp-body">✎</div><small id="pair-pen-name">还没配对</small></div>
+      </div>
+      <div class="pair-status" id="pair-status">把笔靠近手机，点「开始配对」。配对成功后这里会显示连线状态与电量。</div>
+      <div class="pair-devices" id="pair-devices"></div>
+      <div class="pair-notes">
+        <p>配对后可做：<b style="color:var(--text)">单次手写记录</b> · <b style="color:var(--text)">笔迹 / 图案输入</b> · 压感用触摸压力模拟（原型）。</p>
+        <p class="off">⛔ 离线书写与稍后同步：<b>本版暂不支持</b>——书写要在页面打开、在线状态下完成。</p>
+      </div>
+      <div class="pair-steps">
+        <div><b>1</b><span>点「开始配对」，把笔靠近手机</span></div>
+        <div><b>2</b><span>在列表里选你的笔，点「连接」</span></div>
+        <div><b>3</b><span>上方连线变绿后，直接在下面书写</span></div>
+      </div>
+      <div style="flex:1;min-height:10px"></div>
+      <button class="action pri" id="pair-btn" data-act="pen-scan" style="width:100%">开始配对</button>
+      <button class="action" data-act="pen-back" style="width:100%;margin-top:8px">先用手指 / 触摸试写</button>
+    </div>
+
+    <div class="ink-write" id="ink-write" style="display:none">
+      <div class="ink-bar"><span id="ink-hint">在下面书写 · 写完点「存为一条记录」</span><span class="ink-count" id="ink-count">0 笔</span></div>
+      <div class="ink-stage" id="ink-stage"><canvas id="ink-canvas"></canvas></div>
+      <div class="ink-tools">
+        <button data-ink-tool="pen" class="on">✎ 笔</button>
+        <button data-ink-tool="eraser">◻ 橡皮</button>
+        <button data-ink-size="2">细</button>
+        <button data-ink-size="4" class="on">中</button>
+        <button data-ink-size="8">粗</button>
+        <button data-ink-undo>↶ 撤销</button>
+        <button data-ink-clear>✕ 清空</button>
+      </div>
+      <div class="ink-save">
+        <div class="ink-form" id="ink-form">
+          <button data-ink-form="手写笔迹" class="on">笔迹</button>
+          <button data-ink-form="图案">图案</button>
+          <button data-ink-form="签名">签名</button>
+        </div>
+        <button class="action pri" data-act="save-ink">存为一条记录</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // 形态锁定：由设备验证页 views.html?shape=xxx 通过 iframe 传入。
+  // 带 shape 时强制指定布局、隐藏手动切换、且不写回 localStorage（不污染主页面）。
+  // 分享版：无 URL 参数时默认锁 cover 外屏，双击文件即见外屏界面
+  var LOCKED_SHAPE=(function(){var m=/[?&]shape=([a-z0-9-]+)/i.exec(location.search);return m?m[1]:'cover'})();
+  // v0.10.10：inner-h 双栏显示器、inner-v 也回到跟 1x 一样的三段式 —— 形态验证页不再使用 Duo 侧栏。
+  // 真机手动开的 Duo 开关不受影响（仅在 LOCKED_SHAPE 时强制覆盖）。
+  var SHAPE_DUO=false;
+  var LOCKED_SCREEN=(function(){var m=/[?&]screen=([a-z]+)/i.exec(location.search);return m?m[1]:''})();
+
+  // 现场只有一个「随手记」入口：不选场景、不选客户；录音只打 Mark，不分类
+  var CLASSIFY_SCENES = ['客户拜访','旅游记账','工作流水'];
+
+  var SPECS = [
+    ['入口形态','随手记 + 专案两层','随手记现场不分类；专案 = iCloud 下的一个文件夹，可长期跟进'],
+    ['会话对象','一次事件 = 一个会话','录音、照片、笔记、打点都归入同一会话'],
+    ['采集类型','录音 / 拍照 / 打点 / 笔记','覆盖现场凭证与过程记录'],
+    ['打点方式','单个 Mark 键，不分类','现场不做判断；AI 对 Mark 前后 ±30 秒重点分析'],
+    ['分析范围','混合模式（默认）','全文做索引，打点做深度分析；±30 秒窗口供 AI 判断，不展示给人'],
+    ['打点窗口','前后各 30 秒（可调 15/30/60/90）','"刚才很重要"的补标设想可后续加入'],
+    ['采集落盘','实时自动保存','每加一条采集就写入 .md，不需要"结束会话"或"生成"动作'],
+    ['输出格式','Excel + PDF','由 AI 按 .md 里的说明生成报告；App 本身不做报告'],
+    ['输出字段','时间线/诉求/结论/风险/待办/负责人/截止/待确认/原始索引','9 个标准字段'],
+    ['未知信息','标记待确认，不猜测','关键数字需人工复核'],
+    ['本机处理','不做 OCR/翻译/转写','交由后端 AI，前端保持轻量'],
+    ['多 AI 比对','已移除','一个 .md 文件，任意 AI 都能读'],
+    ['存储与同步','iCloud 目录 + 专案文件夹','不做自建云同步；iPhone/Mac 靠 iCloud 互通'],
+    ['硬件采集器','后置','先验证 App 工作流']
+  ];
+
+  var FIELDS = ['时间线','诉求','结论','风险','待办','负责人','截止','待确认','原始索引'];
+
+  var ICLOUD_ROOT = 'iCloud Drive/项目速记/采集';
+
+  var state = {
+    screen:'home', projects:[], sessions:[], curId:null, curProjectId:null,
+    recording:false, recMode:'', recStart:0, recAt:0, micMode:'demo', stream:null, mr:null, chunks:[], audioUrl:null, timer:null,
+    fmt:'md', modalSubmit:null, pendingProject:null, viewPhotoId:null, retakeId:null, viewAudioId:null,
+    playTimer:null, playPos:0, playing:false, geoLoc:null, geoOn:true, newItemId:null,
+    duo:false,
+    // v0.10.2：首页专案（固定，启动/点首页进这里；'' = 随手记）+ 当前打开的采集页专案（临时，点专案进来不改首页）
+    homeProjectId:'', activeProjectId:'', browseFilter:'all', lastKind:'',
+    // v0.9.4：内置 AI 收件邮箱（专案「交给 AI」一键用）；已交付记录不再重复导出
+    aiMail:'afru4732@agent.qq.com',
+    // 手写笔：本版只做配对界面 / 连线标识 / 书写框架，不做离线书写同步
+    pen:{paired:false,linked:false,name:'',model:'',battery:0},
+    inkForm:'手写笔迹'
+  };
+
+  /* ---------- storage ---------- */
+  function load(){
+    // 分享版：任何人打开都固定带示范内容，不读本地旧存档，避免对方浏览器已有数据导致空白
+    if(LOCKED_SHAPE==='cover'){
+      state.projects=demoProjects();
+      state.sessions=[demoRichSession(),demoSession()];
+      state.homeProjectId='demo';
+      state.activeProjectId='demo';
+      state.curId='demo-rich';
+      state.geoOn=false; // 分享版不弹定位授权框，示例位置文字仍随记录显示
+      return;
+    }
+    try{
+      var raw = localStorage.getItem('capture-entry-v2');
+      if(raw){
+        var d=JSON.parse(raw);
+        state.projects=d.projects||[];
+        // v0.10.6：演示专案改名同步到老存档（固定 id，不影响用户自建专案）
+        state.projects.forEach(function(pj){if(pj.id==='p2'&&pj.name==='云南七日游')pj.name='云南专案'});
+        // v0.10.6：老存档会话名统一迁到「Any note · 」（兼容 v0.10.3/04/05）
+        (d.sessions||[]).forEach(function(sv){
+          if(!sv.name)return;
+          // 演示会话名与徽章重复专案名，老存档同步到去名版（固定 id，不影响用户真实会话）
+          if(sv.id==='demo-rich')sv.name='12月9日 09:00';
+          else if(sv.id==='demo-1')sv.name='12月6日 08:50';
+          else if(sv.name.indexOf('AI Any Note · ')===0)sv.name='Any note · '+sv.name.slice(14);
+          else if(sv.name.indexOf('随手记 · ')===0)sv.name='Any note · '+sv.name.slice(6);
+        });
+        state.sessions=d.sessions||[];
+        if(typeof d.geoOn==='boolean')state.geoOn=d.geoOn;
+        if(typeof d.duo==='boolean')state.duo=d.duo; // 兼容旧存档
+        if(d.pen&&typeof d.pen==='object')state.pen=d.pen;
+        if(typeof d.aiMail==='string')state.aiMail=d.aiMail; // v0.9.4 内置邮箱
+        if(typeof d.homeProjectId==='string')state.homeProjectId=d.homeProjectId; // v0.10.2 首页专案（''=随手记）
+        if(typeof d.activeProjectId==='string')state.activeProjectId=d.activeProjectId; // v0.10.1 当前打开的采集页专案
+        if(typeof d.lastKind==='string')state.lastKind=d.lastKind; // v0.10.1 最近一次新增类型（红色高亮）
+        // v0.10.3：升级迁移——旧存档没有演示专案时，补齐 10 专案 + 演示会话，保留用户原有数据
+        if(!d.demoSeeded){
+          var have={};state.projects.forEach(function(p){have[p.id]=1});
+          demoProjects().forEach(function(p){if(!have[p.id])state.projects.push(p)});
+          if(!state.sessions.some(function(s){return s.id==='demo-rich'}))state.sessions.unshift(demoRichSession());
+          if(!state.curId)state.curId='demo-rich';
+          state.homeProjectId='demo'; // 第一次体验直接进演示专案
+          state.activeProjectId='demo';
+          save();
+        }
+        return;
+      }
+      var old=localStorage.getItem('capture-entry-v1');
+      if(old){
+        var arr=JSON.parse(old), p=demoProjects()[0];
+        state.projects=demoProjects();
+        state.sessions=arr.map(function(s){s.projectId=p.id;return s});
+        save();return;
+      }
+    }catch(e){}
+    state.projects=demoProjects();
+    // v0.10.3：首次安装放入丰富的演示专案会话 + 若干专案各有少量记录，默认首页=演示专案
+    state.sessions=[demoRichSession(),demoSession()];
+    state.homeProjectId='demo'; // 第一次打开直接进演示专案，看到待交付内容 + AI 报告样张
+    state.activeProjectId='demo';
+    state.curId='demo-rich';
+    save();
+  }
+  function save(){
+    if(!LOCKED_SHAPE){ try{ localStorage.setItem('capture-entry-v2', JSON.stringify({projects:state.projects,sessions:state.sessions,geoOn:state.geoOn,duo:state.duo,pen:state.pen,aiMail:state.aiMail,homeProjectId:state.homeProjectId,activeProjectId:state.activeProjectId,lastKind:state.lastKind,demoSeeded:true})); }catch(e){} }
+    state.lastSaved=Date.now();
+    var el=document.getElementById('autosave');
+    if(el){
+      var s=cur(), p=s?projectOf(s):null;
+      el.textContent='✓ 已自动保存 '+clock(Date.now())+' · 写入 '+(p?'项目速记/采集/'+p.name+'/':'项目速记/采集/_随手记/');
+    }
+  }
+  function clock(ts){var d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')}
+  // 绝对时间：墙钟时间，一眼能看出上午/下午；不再只给累积秒数
+  function absLabel(ts){
+    var d=new Date(ts);if(isNaN(d.getTime()))return '';
+    return String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+
+      String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  }
+  function absFull(ts){
+    var d=new Date(ts);if(isNaN(d.getTime()))return '';
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+absLabel(ts).slice(6);
+  }
+  // 老数据没有 atAbs 时，用会话创建时间 + 相对秒补出来
+  function itemAbs(s,it){return it.atAbs||(s.createdAt+it.at*1000)}
+  var OUTPUT_FORMATS=['小红书图文','PDF 报告','Excel 报表','会议纪要','客户提案','自定义'];
+  // v0.10.3：10 个专案 + 1 个内容丰富的演示专案（首次体验直接对接 AI 看效果）
+  function demoProjects(){
+    var now=Date.now(),day=1000*60*60*24;
+    return [
+      {id:'demo',name:'Q1 续约谈判 · 演示',createdAt:now-day,
+       purpose:{format:'客户提案',goal:'把这场续约谈判整理成一份可发给客户的复盘与下一步提案',note:'突出报价分歧、决策人、风险与待办；9 字段报告'}},
+      {id:'p1',name:'A 客户续约',createdAt:now-day*3},
+      {id:'p2',name:'云南专案',createdAt:now-day*10,
+       purpose:{format:'小红书图文',goal:'把本专案记录整理成一篇小红书分享笔记',note:'突出路线与花费；语气轻松；配照片引用'}},
+      {id:'p3',name:'办公室装修',createdAt:now-day*12},
+      {id:'p4',name:'新产品发布会',createdAt:now-day*15},
+      {id:'p5',name:'供应商比价',createdAt:now-day*18},
+      {id:'p6',name:'团队季度复盘',createdAt:now-day*22},
+      {id:'p7',name:'客户投诉处理',createdAt:now-day*25},
+      {id:'p8',name:'展会参展',createdAt:now-day*28},
+      {id:'p9',name:'求职面试记录',createdAt:now-day*31}
+    ];
+  }
+  // 专案的输出属性：写给 AI 看，导出的 .md / JSON / 邮件抬头都会带上
+  function purposeOf(p){
+    if(!p||!p.purpose)return null;
+    var q=p.purpose;
+    if(!q.format&&!q.goal&&!q.note)return null;
+    return q;
+  }
+  function demoSession(){
+    // 演示数据横跨上午与下午，用来验证「绝对时间」一眼能看出早晚
+    var base=new Date();base.setHours(8,50,0,0);
+    var t0=base.getTime();
+    return {
+      id:'demo-1', name:'12月6日 08:50', projectId:'p1', createdAt:t0,
+      items:[
+        {id:'i1',kind:'photo',at:600,atAbs:t0+600000,label:'门牌照片',detail:'客户公司前台',loc:'云南省大理市 · 洱海路 18 号附近'},
+        {id:'i2',kind:'audio',at:3600,atAbs:t0+3600000,label:'会议录音',detail:'约 32 分钟',dur:1920,recAt:3600,loc:'云南省大理市 · 洱海路 18 号附近'},
+        {id:'i3',kind:'marker',at:3900,atAbs:t0+3900000,label:'Mark',detail:'客户认为报价偏高，要求折扣'},
+        {id:'i4',kind:'marker',at:5400,atAbs:t0+5400000,label:'Mark',detail:'对方经理倾向续约'},
+        {id:'i2b',kind:'audio',at:19700,atAbs:t0+19700000,label:'下午补录',detail:'约 8 分钟',dur:480,recAt:19700,loc:'云南省大理市 · 洱海路 18 号附近'},
+        {id:'i5',kind:'marker',at:19800,atAbs:t0+19800000,label:'Mark',detail:'下周三前发新版报价'},
+        {id:'i6',kind:'note',at:20100,atAbs:t0+20100000,label:'笔记',detail:'关键人：王经理；明年预算可能在 Q1 释放',loc:'云南省大理市 · 洱海路 18 号附近'}
+      ]
+    };
+  }
+  // v0.10.3：演示专案「Q1 续约谈判」的丰富会话——照片/录音/Mark/笔记/手写混合，全部待交付
+  function demoRichSession(){
+    var d=new Date();d.setHours(9,0,0,0);var t0=d.getTime();
+    var loc='云南省大理市 · 洱海路 18 号附近（示例位置）';
+    return {
+      id:'demo-rich',name:'12月9日 09:00',projectId:'demo',createdAt:t0,
+      items:[
+        {id:'dr1',kind:'photo',at:120,atAbs:t0+120000,label:'门牌',detail:'客户公司前台与会议室门牌',loc:loc,
+         data:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#2a3a4a"/><text x="20" y="70" fill="#8fb3d9" font-size="22">ACME 客户公司</text><text x="20" y="110" fill="#c9d6e3" font-size="16">前台 · 3 楼会议室</text></svg>')},
+        {id:'dr2',kind:'audio',at:600,atAbs:t0+600000,label:'开场白',detail:'约 22 分钟 · 需求与现状',dur:1320,recAt:600,loc:loc},
+        {id:'dr3',kind:'marker',at:1500,atAbs:t0+1500000,label:'Mark',detail:'对方明确说去年续约价格偏高，希望今年给折扣'},
+        {id:'dr4',kind:'note',at:1800,atAbs:t0+1800000,label:'笔记',detail:'关键人：王经理（决策人）、李工（技术）；明年预算可能在 Q1 释放',loc:loc},
+        {id:'dr5',kind:'photo',at:2400,atAbs:t0+2400000,label:'白板',detail:'白板上写的报价对比表',loc:loc,
+         data:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#1e2a20"/><text x="18" y="46" fill="#8fd99a" font-size="18">报价对比</text><text x="18" y="82" fill="#d9e8d9" font-size="15">去年 12 万 / 今年 13.5 万</text><text x="18" y="112" fill="#d9e8d9" font-size="15">对方期望 ≤ 12 万</text><text x="18" y="142" fill="#f5a524" font-size="15">差距 1.5 万</text></svg>')},
+        {id:'dr6',kind:'marker',at:2700,atAbs:t0+2700000,label:'Mark',detail:'对方经理倾向续约，但要先看新版报价'},
+        {id:'dr7',kind:'ink',at:3300,atAbs:t0+3300000,label:'手写',detail:'谈判手记 · 4 笔',inkForm:'谈判手记',strokes:4,pen:'触摸模拟',
+         data:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#1a1f2a"/><path d="M20 60 q30 -30 60 0 t60 0 t60 0" stroke="#c9a3f7" stroke-width="3" fill="none"/><path d="M20 110 q30 -25 60 0 t60 0" stroke="#c9a3f7" stroke-width="3" fill="none"/></svg>')},
+        {id:'dr8',kind:'audio',at:3900,atAbs:t0+3900000,label:'下午补录',detail:'约 9 分钟 · 内部复盘',dur:540,recAt:3900,loc:loc},
+        {id:'dr9',kind:'marker',at:4200,atAbs:t0+4200000,label:'Mark',detail:'下周三前发新版报价，否则对方要启动比价流程'},
+        {id:'dr10',kind:'note',at:4500,atAbs:t0+4500000,label:'笔记',detail:'待办：整理新版报价单、约王经理确认时间、把会议纪要发给对方',loc:loc}
+      ]
+    };
+  }
+  // v0.10.3：预置的 AI 9 字段报告样张（让用户第一次就看到「交给 AI 后」的效果）
+  var DEMO_AI_REPORT={
+    title:'Q1 续约谈判 · AI 分析报告（样张）',
+    generated:'2026-12-09 11:00 · 基于本专案 10 条采集自动生成',
+    fields:[
+      ['时间线','12月9日 09:02 到客户公司 → 09:10 开场谈需求 → 09:25 对方提报价偏高 → 09:30 记下关键人 → 10:00 白板报价对比 → 10:45 对方倾向续约 → 11:00 内部复盘 → 11:10 定下截止时间。全程约 2 小时，含两段录音与三处 Mark。'],
+      ['诉求','对方希望今年续约价格从 13.5 万降到 12 万以内；我方希望维持续约并尽快锁定 Q1 预算。'],
+      ['结论','续约意向明确，决策人是王经理；卡点在 1.5 万报价差距。对方倾向续约，但要求先看新版报价。'],
+      ['风险','① 下周三前不发新版报价，对方将启动比价流程；② 技术方李工的态度未明确记录；③ 折扣底线尚未内部确认。'],
+      ['待办','① 整理新版报价单（含折扣方案）；② 约王经理确认下一步时间；③ 会议纪要发给对方；④ 内部确认折扣底线。'],
+      ['负责人','王经理（对方决策人）；我方负责人待确认（记录里未点名）。'],
+      ['截止','下周三前发新版报价（具体日期待确认）。'],
+      ['待确认','① 我方负责人姓名；② 折扣底线具体数字；③ 李工对方案的态度；④ "下周三"的准确日期。'],
+      ['原始索引','照片 2 张（门牌 dr1 / 白板 dr5）· 录音 2 段（开场 dr2 / 下午复盘 dr8）· Mark 3 处（dr3 报价偏高 / dr6 倾向续约 / dr9 截止时间）· 笔记 2 条（dr4 关键人 / dr10 待办）· 手写 1 条（dr7 谈判手记）。']
+    ]
+  };
+  function projectOf(s){
+    if(!s||!s.projectId)return null;
+    return state.projects.filter(function(p){return p.id===s.projectId})[0]||null;
+  }
+
+  /* ---------- helpers ---------- */
+  function $(s){return document.querySelector(s)}
+  function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function uid(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+  function mmss(sec){sec=Math.max(0,Math.floor(sec||0));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
+  // 唯一时间基准：所有采集项的时间点 = 相对会话开始的秒数，实时计算，绝不被 duration 冻结
+  function sessionSec(s){return Math.floor((Date.now()-s.createdAt)/1000)}
+  function elapsed(s){return sessionSec(s)}
+  function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('show')},2200)}
+  function cur(){return state.sessions.filter(function(s){return s.id===state.curId})[0]}
+
+  /* ---------- iPhone Duo 桌面配置 ---------- */
+  function toggleDuo(){
+    if(LOCKED_SHAPE){toast('这是形态验证页，形态已锁定；请从验证总览切换');return}
+    state.duo=!state.duo;
+    applyDuo();save();
+    toast(state.duo?'已展开内屏 · Duo 桌面配置（控制项在侧边）':'已合上 · 外屏单屏模式');
+  }
+  function applyDuo(){
+    var phone=document.querySelector('.phone');
+    if(phone){phone.classList.toggle('duo',state.duo);phone.setAttribute('data-screen',state.screen)}
+    var btn=document.getElementById('duo-toggle');
+    if(btn)btn.innerHTML=state.duo?'⤢ <b>展开</b>':'⤡ <b>外屏</b>';
+    renderGlance();
+  }
+  // 今天概览：只读统计，取当天创建的会话里的采集数、专案数
+  function renderGlance(){
+    var now=new Date(),day=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate();
+    var todaySessions=state.sessions.filter(function(s){
+      var d=new Date(s.createdAt);
+      return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()===day;
+    });
+    var items=todaySessions.reduce(function(n,s){return n+s.items.length},0);
+    var set=function(id,v){var el=document.getElementById(id);if(el)el.innerHTML=v};
+    set('g-items',items+' <small>条</small>');
+    set('g-proj',state.projects.length+' <small>个</small>');
+    var clk=document.getElementById('duo-clock');if(clk)clk.textContent=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  }
+  // Duo 侧边录音键状态与页内录音键保持一致
+  function syncDuoRec(){
+    var longOn=state.recording&&state.recMode==='long';
+    var shortOn=state.recording&&state.recMode==='short';
+    var di=document.getElementById('duo-rec-di'),lb=document.getElementById('duo-rec-label');
+    if(di)di.textContent=longOn?'■':'●';
+    if(lb)lb.textContent=longOn?'停止':'长录';
+    var phone=document.querySelector('.phone');
+    if(phone){
+      phone.classList.toggle('recording',state.recording);
+      phone.classList.toggle('recording-long',longOn);
+      phone.classList.toggle('recording-short',shortOn);
+    }
+    var isl=document.getElementById('duo-island-txt');
+    if(isl)isl.textContent=shortOn?'● 短录中':longOn?'● 长录中':'Any Note';
+  }
+
+  /* ---------- v0.10.9：inner-h 右侧「显示器」——有新内容才切，显示最新一条 ---------- */
+  var dmState={kind:'ai',last:{photo:0,ink:0,ai:0},inited:false};
+  function dmKindStamp(kind){
+    if(kind==='ai'){
+      var has=state.sessions.some(function(s){return s.id==='demo-rich'})||
+              state.projects.some(function(p){return p.id==='demo'});
+      return {ts:has?1:0,data:has?DEMO_AI_REPORT:null};
+    }
+    var best=0,hit=null;
+    state.sessions.forEach(function(s){
+      (s.items||[]).forEach(function(it){
+        if(it.kind!==kind)return;
+        var t=itemAbs(s,it);
+        if(t>best){best=t;hit={s:s,it:it}}
+      });
+    });
+    return {ts:best,data:hit};
+  }
+  function fmtDMTime(ms){
+    if(!ms)return '';
+    var d=new Date(ms);
+    return (d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  }
+  function renderDM(){
+    var body=$('#dm-body'),sub=$('#dm-sub');if(!body)return;
+    var k=dmState.kind,info=dmKindStamp(k);
+    var names={photo:'照片',ink:'手写',ai:'AI 回复'};
+    if(!info.data){
+      body.innerHTML='<div class="dm-empty">还没有'+names[k]+'<br>'+(k==='ai'?'这份专案交给 AI 后，回复会显示在这里':'记一条后，最新内容会显示在这里')+'</div>';
+      sub.textContent='等待内容';return;
+    }
+    if(k==='ai'){
+      var r=info.data;
+      sub.textContent='最新一份';
+      body.innerHTML='<div class="dm-card">'+
+        '<div class="dm-kicker">AI 回复 · 样张</div>'+
+        '<div class="dm-h">'+esc(r.title)+'</div>'+
+        '<div class="dm-meta">'+esc(r.generated)+'</div>'+
+        '<div class="dm-fields">'+r.fields.slice(0,3).map(function(f){
+          return '<div class="dm-f"><b>'+esc(f[0])+'</b><span>'+esc(f[1])+'</span></div>';
+        }).join('')+'</div></div>';
+      return;
+    }
+    var it=info.data.it,s=info.data.s,p=projectOf(s);
+    sub.textContent=fmtDMTime(info.ts);
+    var img=it.data?'<img class="dm-img'+(k==='ink'?' ink-thumb':'')+'" src="'+it.data+'" alt="最新'+names[k]+'">':
+            '<div class="dm-img-ph">'+(k==='photo'?'▣':'✎')+'</div>';
+    body.innerHTML='<div class="dm-card">'+img+
+      '<div class="dm-kicker">'+names[k]+' · 最新一条</div>'+
+      '<div class="dm-h">'+esc(it.label||names[k])+'</div>'+
+      '<div class="dm-meta">'+esc(it.detail||'')+(it.loc?' · '+esc(it.loc):'')+'</div>'+
+      (p?'<div class="dm-proj">'+esc(p.name)+' · '+fmtDMTime(info.ts)+'</div>':'<div class="dm-proj">'+fmtDMTime(info.ts)+'</div>')+
+      '</div>';
+  }
+  function syncDisplay(){
+    var mon=$('#display-monitor');if(!mon)return;
+    var kinds=['photo','ink','ai'],cur={};
+    kinds.forEach(function(k){cur[k]=dmKindStamp(k).ts});
+    if(!dmState.inited){
+      dmState.inited=true;dmState.last=cur;dmState.kind='ai';
+    }else{
+      var changed=kinds.filter(function(k){return cur[k]>dmState.last[k]});
+      if(changed.length){
+        changed.sort(function(a,b){return cur[b]-cur[a]});
+        dmState.kind=changed[0];dmState.last=cur;
+      }
+    }
+    $$('.dm-tab').forEach(function(b){b.classList.toggle('on',b.dataset.dm===dmState.kind)});
+    renderDM();
+  }
+
+  /* ---------- navigation ---------- */
+  // v0.10.2：取某专案最近有内容的会话，没有就取空草稿，再没有就新建一条空草稿（不弹提示、不切页）
+  function pickProjectSession(pid){
+    pid=pid||'';
+    var list=state.sessions.filter(function(x){return (x.projectId||'')===pid&&x.items&&x.items.length>0}).sort(function(a,b){return b.createdAt-a.createdAt});
+    if(list.length)return list[0];
+    var draft=state.sessions.filter(function(x){return (x.projectId||'')===pid&&x.status!=='done'&&(!x.items||!x.items.length)}).sort(function(a,b){return b.createdAt-a.createdAt})[0];
+    if(draft)return draft;
+    var s={id:uid(),name:autoName(),projectId:pid,createdAt:Date.now(),status:'active',items:[],duration:0};
+    state.sessions.push(s);save();return s;
+  }
+  // v0.10.2：进入「首页」= 打开首页专案（homeProjectId，''=随手记）的采集页；返回新页名 'work'
+  function enterHome(){
+    if(state.recording)stopRec();
+    var hid=state.homeProjectId||'';
+    // v0.10.5：首页专案若已归档/不存在，回退到随手记（虚拟专案）
+    if(hid&&!state.projects.some(function(p){return p.id===hid&&!p.archived}))hid='';
+    state.homeProjectId=hid;
+    state.activeProjectId=hid; // 摘要范围跟着首页专案走
+    var hs=pickProjectSession(hid);
+    state.curId=hs.id;save();
+    return 'work';
+  }
+  function go(name,forceTab){
+    // 离开采集页时，录音自动停止并保存——绝不让麦克风在看不见的页面上继续开着
+    if(state.screen==='work'&&name!=='work'&&state.recording){
+      stopRec();
+      toast('离开采集页，录音已自动停止并保存');
+    }
+    // v0.10.2：点「首页」tab / 启动 → 打开首页专案的采集页；首页专案可由「设为首页」改变
+    if(name==='home'){name=enterHome();forceTab='home'}
+    if(name==='work'&&!cur()){toast('请先新建或选择一个会话');name=enterHome();forceTab='home'}
+    if(name==='package'&&!cur()){toast('先点一条记录再查看文件');name=enterHome();forceTab='home'}
+    var prev=state.screen;
+    if(name==='work'&&prev&&prev!=='work'&&!forceTab)state.fromTab=(prev==='projects'?'projects':'home');
+    if(forceTab)state.fromTab=forceTab;
+    // v0.10.1：从采集页进浏览页时沿用来源 tab（首页 or 专案），返回时回到采集页
+    state.screen=name;
+    $$('.screen').forEach(function(el){el.classList.toggle('active',el.id==='s-'+name)});
+    // 采集页、浏览页与版本页在底部没有自己的 tab：采集/浏览沿用来源页、版本页归到设置
+    var tabName=(name==='work'||name==='browse')?(state.fromTab||'home'):(name==='versions'?'settings':name);
+    $$('.tab').forEach(function(el){el.classList.toggle('on',el.dataset.tab===tabName)});
+    var phone=document.querySelector('.phone');if(phone)phone.setAttribute('data-screen',name);
+    renderGlance();syncDisplay(); // v0.10.9：显示器跟随数据刷新
+    if(name==='home')renderHome();
+    if(name==='projects')renderProjects();
+    if(name==='versions')renderVersions();
+    if(name==='work'){state.newItemId=null;renderWork()}
+    if(name==='browse')renderBrowse();
+    if(name==='package')renderPackage();
+    if(name==='settings')renderSettings();
+    var el=$('#s-'+name);if(el)el.scrollTop=0;
+  }
+
+  /* ---------- render: home ---------- */
+  function sessionRow(s){
+    var live=state.recording&&s.id===state.curId;
+    var d=new Date(s.createdAt);
+    var date=(d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    var badge=live?'<span class="badge live">录音中</span>':(s.items.length?'<span class="badge">'+s.items.length+' 条</span>':'<span class="badge">空记录</span>');
+    return '<button class="session" data-open="'+s.id+'">'+
+      '<div class="sicon">📓</div>'+
+      '<div class="sinfo"><div class="t">'+esc(s.name)+'</div><div class="m">'+date+' · '+s.items.length+' 条采集 · '+mmss(elapsed(s))+'</div></div>'+
+      badge+'</button>';
+  }
+  function renderHome(){
+    var hp=$('#home-projects'), il=$('#inbox-list');
+    var allActive=sortProjects();
+    var ps=allActive.slice(0,3);
+    if(!ps.length){hp.innerHTML='<div class="empty">还没有专案 · 点「全部专案 ›」新建一个</div>'}
+    else{
+      var hid=state.homeProjectId||'';
+      hp.innerHTML=ps.map(function(p){
+        var h=projectCard(p,true);
+        if(p.id===hid)h=h.replace('class="proj','class="proj home').replace('</div><div class="m">','<span class="homflag">首页</span></div><div class="m">');
+        return h;
+      }).join('');
+      if(allActive.length>3){
+        hp.innerHTML+='<div data-act="go-projects" style="font-size:10px;color:var(--accent);text-align:center;padding:7px 0 3px">还有 '+(allActive.length-3)+' 个专案 · 查看全部 ›</div>';
+      }
+    }
+    renderInbox();
+    renderProjects(); // 两页看的是同一份数据，改完一起刷新，避免一边新一边旧
+  }
+  function renderInbox(){
+    var il=$('#inbox-list');if(!il)return;
+    var inbox=state.sessions.filter(function(s){return !s.projectId}).sort(function(a,b){return b.createdAt-a.createdAt});
+    $('#inbox-count').textContent=inbox.length+' 条';
+    il.innerHTML=inbox.length?inbox.slice(0,5).map(sessionRow).join('')+(inbox.length>5?'<div style="font-size:10px;color:var(--dim);text-align:center;padding:6px 0 2px">另有 '+(inbox.length-5)+' 条较早的 · 归入专案后更好找</div>':''):'<div class="empty">收件箱是空的 · 不选专案直接记的都会落在这里</div>';
+  }
+  /* ---------- render: projects ---------- */
+  function lastActive(p){
+    var list=state.sessions.filter(function(s){return s.projectId===p.id&&!isEmptyDraft(s)});
+    return list.length?Math.max.apply(null,list.map(function(s){return s.createdAt})):p.createdAt;
+  }
+  function sortProjects(){
+    // v0.10.4：归档专案从「全部专案/首页」列表隐藏，但数据仍在，可在「已归档」恢复
+    return state.projects.filter(function(p){return !p.archived}).sort(function(a,b){return lastActive(b)-lastActive(a)});
+  }
+  function projectCard(p,compact){
+    var list=state.sessions.filter(function(s){return s.projectId===p.id&&!isEmptyDraft(s)});
+    var d=new Date(lastActive(p));
+    var pur=purposeOf(p);
+    var sub=(p.closed?'⛔ 已结束 · 不再导出':'')+(pur?('🎯 '+(pur.format||'自定义')+(pur.goal?' · '+esc(pur.goal.slice(0,12)):'')):((d.getMonth()+1)+'月'+d.getDate()+'日 · 最近更新'));
+    // v0.10.4：删掉左侧图标 + NEW 徽章，卡片回归干净
+    return '<div class="proj'+(p.closed?' closed':'')+'" data-proj="'+p.id+'">'+
+      '<div class="pi"><div class="n">'+esc(p.name)+'</div><div class="m">'+sub+'</div></div>'+
+      '<button class="cnt" data-plist="'+p.id+'"><b>'+list.length+'</b>条 ›</button>'+
+      '<button class="more" data-proj-more="'+p.id+'" aria-label="专案操作：AI属性 / 交给 AI">⋯</button></div>';
+  }
+  // v0.10.5：虚拟专案名归位「随手记」，置顶；删图标 + NEW，整卡高亮留给首页专案
+  function inboxProjCard(){
+    var list=state.sessions.filter(function(s){return !s.projectId&&!isEmptyDraft(s)});
+    var isHome=!state.homeProjectId;
+    var sub=(isHome?'🏠 首页专案 · ':'')+(list.length?list.length+' 条记录':'不分类的快速记录');
+    return '<div class="proj inbox'+(isHome?' home':'')+'" data-proj="">'+
+      '<div class="pi"><div class="n">随手记'+(isHome?'<span class="homflag">首页</span>':'')+'</div><div class="m">'+sub+'</div></div>'+
+      '<button class="cnt" data-plist="__inbox__"><b>'+list.length+'</b>条 ›</button>'+
+      '<button class="more" data-proj-more="" aria-label="随手记 操作">⋯</button></div>';
+  }
+  function renderProjects(){
+    var box=$('#projects-all');if(!box)return;
+    var active=state.projects.filter(function(p){return !p.archived});
+    $('#projects-count').textContent=(active.length+1)+' 项';
+    var homePid=state.homeProjectId||'';
+    var rows=active.sort(function(a,b){return lastActive(b)-lastActive(a)}).map(function(p){
+      var h=projectCard(p,false);
+      var isHome=p.id===homePid;
+      if(isHome)h=h.replace('class="proj','class="proj home'); // v0.10.4：首页专案整卡高亮
+      // 给首页专案打标记（插在名字后面）
+      if(isHome)h=h.replace('</div><div class="m">','<span class="homflag">首页</span></div><div class="m">');
+      return h;
+    }).join('');
+    box.innerHTML=inboxProjCard()+(rows||'');
+    // v0.10.4：已归档专案单独列出，可恢复
+    var arch=state.projects.filter(function(p){return p.archived});
+    var asec=$('#archived-sec');if(asec)asec.style.display=arch.length?'':'none';
+    var ac=$('#archived-count');if(ac)ac.textContent=arch.length+' 项';
+    var abox=$('#archived-all');
+    if(abox)abox.innerHTML=arch.map(function(p){
+      var cnt=state.sessions.filter(function(s){return s.projectId===p.id&&!isEmptyDraft(s)}).length;
+      return '<div class="proj closed">'+
+        '<div class="pi"><div class="n">'+esc(p.name)+'</div><div class="m">已归档 · '+cnt+' 条记录保留</div></div>'+
+        '<button class="cnt" data-restore="'+p.id+'">恢复 ›</button></div>';
+    }).join('');
+  }
+  /* ---------- render: versions ---------- */
+  var CHANGELOG=[
+    {v:'v0.10.13',d:'2026-12-10',t:'录入区改一大四小：左 2×2 四小格 + 右侧大圆短录',items:[
+      '底部录入区从「短录大圆居中 + 四小键一排」重排为一大四小：左侧 2×2 网格＝上排拍照｜手写，下排长录｜打字；右侧大圆＝短录（按住即录、松手停）',
+      '长录启动后短录大圆切为 Mark 外观（橙框 ⚑，点一下打点），长录停止恢复短录；Mark 不是独立格，仅长录中由短录键切换',
+      '无短录像；四小格＝拍照/手写/长录/打字，事件仍走 data-act 委托与原 id，功能逻辑零改动，只调摆放',
+      '1x 直板 / 外屏 cover / 内屏直立 inner-v / 横屏 inner-h 左栏共用同一套一大四小；Duo 窄侧栏本轮未动，样式沿用现状待美工阶段统一修'
+    ]},
+    {v:'v0.10.12',d:'2026-12-10',t:'摘要卡改三等份：照片/手写整格，右格正方形上下平分语音/打字',items:[
+      '收集结果摘要卡从「左两块固定方砖 + 右侧一条竖列」改成三列等份网格（1fr 1fr 1fr）',
+      '左列照片、中列手写各占一整格（正方形、等高拉伸，去掉固定 106×106）',
+      '右列是一个正方形格，内部上下两半平分：上语音、下打字，标签左、数字右，样式沿用',
+      '共用摘要卡布局，手机页/侧栏/横屏显示器同一张卡同步生效；全案分享、增量交付逻辑均未动'
+    ]},
+    {v:'v0.10.11',d:'2026-12-10',t:'新增全案分享面板 · 完整资料汇出（豆包/邮件/其他 App 预留）',items:[
+      '专案「⋯」子选单新增「📦 分享全案 · 完整资料汇出」，与增量「交给 AI ·N 条新资料」并列；仍收在子选单不占显眼位置',
+      '标准分享面板三出口：🤖 分享到豆包（复制全文 + 提示粘贴，原型模拟）/ ✉️ 邮件分享（弹草稿、收件人现场手填，不预设）/ 📱 其他 App（预留，正式版接 iOS 系统分享面板）',
+      '全案打包 = 本专案全部记录从头到尾全文（含已交付），不做脉络压缩；开头带专案指导书（输出形态/目标/补充要求），结尾永远附 9 字段契约',
+      '全案分享是快照交接：不打 deliveredAt、不改变案内任何交付状态，不影响增量跟踪；超长沿用 24000 字截断兜底，提示去 iCloud 文件夹读',
+      '增量「交给 AI」（只发新增 event、邮件提醒 AI、打交付标记）逻辑与按钮位置零改动'
+    ]},
+    {v:'v0.10.10',d:'2026-12-09 16:19',t:'inner-v 展开竖屏改成跟 1x 一样的三段式 · 去掉 Duo 侧栏',items:[
+      'inner-v（展开·竖向 720×1000）去掉 Duo 侧栏（196px 侧栏/今天概览/侧边 Dock/竖置岛/短录键全部消失），改成跟 iPhone 1x 一样的三段式：状态栏/时间线/底部 5 键采集/底部 4 键导航，铺满展开屏',
+      'SHAPE_DUO 置 false —— 形态验证页所有形态均不再走 Duo 侧栏；inner-v 专属侧栏 CSS 移除，沿用 1x 基础布局；折痕由外框 crease 保留',
+      '真机里手动开的 Duo 开关不受影响（仅 LOCKED_SHAPE 时强制覆盖）；外屏 cover、inner-h 双栏显示器、直板 1x、半分屏与真机普通布局一律不动',
+      '数据、录音、AI 双通道逻辑零改动；真机 5 条验收线不变'
+    ]},
+    {v:'v0.10.9',d:'2026-12-09 16:08',t:'打横全屏 inner-h 改双栏「1x＋显示器」· 有新内容才切',items:[
+      'inner-h（展开·横向）从 Duo 侧栏模式改为双栏：左边完整 1x 采集页（状态栏/时间线/5 键/底部导航），右边新增「显示器」面板；SHAPE_DUO 去掉 inner-h，仅 inner-v 仍走 Duo 侧栏',
+      '显示器三 tab（照片/手写/AI 回复）按「有新内容才切」自动更新：比对三类最新时间戳，哪类变新就切到哪类并显示最新一条；初始显示 AI 样张，也可手动点 tab 切换',
+      '三类内容取全案最新一条：照片/手写取最新采集项（含图、标签、位置、专案、时间），AI 回复取演示专案 9 字段报告样张；无内容时显示等待占位',
+      '打横半分屏、打横直板仍退回 1x 单屏不改；inner-v、外屏 cover、直板 1x、半分屏与真机普通布局一律不动；录音与 AI 双通道逻辑未动'
+    ]},
+    {v:'v0.10.8',d:'2026-12-09 15:45',t:'外屏 cover 导航移到右侧竖排 · 直板 1x 不动',items:[
+      '外屏（Duo cover，452×648 方屏）唯一改动：底部 4 键导航（首页/专案/文件/设置）从底部横排移到右侧竖排、图标+文字；其余画面照直板 1x',
+      'cover 内容区右侧让出导航宽 64px，状态栏/时间线/5 键采集照旧；居中浮标与遮罩避开右侧导航',
+      '仅形态验证页 data-shape="cover" 生效；直板 1x、内屏 inner-h/inner-v、半分屏与真机普通布局一律不动',
+      '本轮只确认外屏与直板机两个竖屏画面；展开后的直屏/横屏下一步再谈'
+    ]},
+    {v:'v0.10.7',d:'2026-12-09 15:20',t:'Duo 桌面模式对齐手机页 5 键 · 短录兼 Mark · 补齐三入口',items:[
+      'Duo 侧栏删独立 Mark 键，短录大圆键 64→84px 并独立一行；长录中变 ⚑ Mark、点一下打点（复用 doMark），Mark 计数角标挪到短录键',
+      'Duo 侧栏补齐打字/手写/拍照三入口，与长录组成 2×2 小键网格；侧栏共 5 个采集入口，与手机页一致',
+      'Duo 竖置岛名 AI Any Note → Any Note（录音时仍显示录音状态）；长录键在录音中变红',
+      '手机页（外屏）完全不动；会话标题、摘要卡、位置行、云南专案等共用部分自动跟随 v0.10.6'
+    ]},
+    {v:'v0.10.6',d:'2026-12-09 15:00',t:'顶部Any Note · 会话名归位 · 语音打字加高 · 位置行补回',items:[
+      '采集页首页去掉 ‹ 返回键（进专案走底部「专案」tab）；状态栏中央常驻「Any Note」品牌名，长录时让位浮标',
+      '会话标题去重：演示会话去掉专案名只留日期时间（12月9日 09:00）；新建会话前缀由「随手记 · 」改「Any note · 」，老存档会话名自动迁移',
+      '演示专案「云南七日游」改名「云南专案」；徽章仍是专案名，标题不再重复专案名',
+      '摘要卡语音/打字条只加高、宽度不变（padding 8→19px、数字 15→21px）；与照片/手写方砖并列',
+      '流水条目补回 📍 位置行（此前渲染漏掉，CSS 与数据都在，列表看不见）；Duo 桌面模式继续冻结不动'
+    ]},
+    {v:'v0.10.5',d:'2026-12-09 14:15',t:'摘要卡方砖放大 · 底部5键短录兼Mark · 专案名归位随手记',items:[
+      '摘要卡重排：照片/手写方砖 76→106px、数字放大，语音/打字条横向压窄，空间让给图片与手写',
+      '底部输入区改 5 键：短录大圆键居中 + 长录/打字/手写/拍照四个等宽小键；删掉独立 Mark 键',
+      '短录键长录中兼作 Mark：长录进行时该键变 ⚑ Mark、点一下打点，平时按住仍是短录；Mark 计数显示在键角标',
+      '专案名归位：AI Any Note 是 App 名，随手记才是专案名——专案卡片/采集页徽章/历史/浏览范围/邮件主题/交付文案/会话名全部改回随手记；App 名只保留浏览器标题与设置「关于」',
+      '老存档会话名「AI Any Note · 」自动迁回「随手记 · 」；Duo 桌面模式本轮冻结不动'
+    ]},
+    {v:'v0.10.4',d:'2026-12-09 12:10',t:'专案归档可恢复 · 首页整卡高亮 · 删 NEW 与图标 · 改名统一 · 浮标不挡标题',items:[
+      '专案新增「归档」：⋯ 子选单里归档专案只是从列表隐藏，记录一条不少；专案页底部「已归档」区可随时恢复；首页专案被归档自动回退到 AI Any Note',
+      '设为首页的专案整张卡片高亮（蓝边 + 浅蓝底 + 左侧蓝条），一眼认出；首页标签保留蓝色徽章',
+      '删掉 NEW 徽章、卡片左侧图标（铅笔/文件夹）、采集页「看文件」按钮（文件入口统一走底部 tab）',
+      '「随手记」用户可见文案统一改为「AI Any Note」（首页、专案列表、标题、AI 交付文案）；内部 id 与 iCloud 路径不变，老存档会话名自动迁移',
+      '长录浮标缩小并移到状态栏正中，不再遮挡采集页标题行；Apple Pencil 防误触/压感、拍照前后镜头+倍率记为未来原生 App 规格'
+    ]},
+    {v:'v0.10.3',d:'2026-12-09 11:46',t:'改名 AI Any Note · 演示专案看 AI 效果 · 10 专案 · 长录浮标',items:[
+      'App 改名「AI Any Note」：浏览器标题、首页顶部、设置「关于」统一显示；采集页右上专案名改醒目蓝色',
+      '删掉专案页两行说明文字（脚注 + 列表末尾统计）；首页标签改蓝色，与 NEW 橙色区分',
+      '文字笔记对话框接近全屏（输入框约 200px、字号 15px）；长录音常驻浮标「● 长录中 mm:ss · 停止」盖在所有浮层上，边录边打字/拍照/手写不中断',
+      '演示专案「Q1 续约谈判 · 演示」设默认首页：10 条混合采集（照片/录音/Mark/笔记/手写）待交付，摘要卡与 ⋯ 里可看预置的 AI 9 字段报告样张，第一次体验就看到 AI 效果',
+      '专案扩到 10 个（+随手记置顶共 11 项）供上下滚动体验；旧存档自动升级补齐，保留原有数据'
+    ]},
+    {v:'v0.10.2',d:'2026-12-09 10:55',t:'首页专案可设为首页 · 随手记置顶 · 启动直进首页采集',items:[
+      '新增「首页专案」：专案列表每张卡片 ⋯ 里加「设为首页」，点了以后启动 / 点首页都直接进这个专案的采集页；首次默认随手记',
+      '随手记作为虚拟专案固定在专案列表第一项，和真实专案一样可选、可设为首页；⋯ 里也能设首页',
+      '点专案进采集页=临时记一笔（activeProjectId 跟着变），不改首页专案；采集页 ‹ 返回回专案列表',
+      '摘要统计范围跟随当前打开的采集页（首页专案 or 临时专案）；文案「收件箱」统一改称「随手记」'
+    ]},
+    {v:'v0.10.1',d:'2026-12-09 10:30',t:'首页即采集页 · 收集结果摘要 · 点数字进全屏只读浏览',items:[
+      '启动 / 点底部「首页」tab 直接进采集页，取消原来那个「＋随手记一条」入口页；底部返回键改去「专案」页',
+      '采集页主画面改成「收集结果摘要」：待提交 AI 大数字 + 照片/手写浮水印缩图 + 语音/打字数字；不再铺满流水',
+      '只有最近一次新增那类数字变红（拍照→照片红）；Mark 不单列，只计入总数',
+      '点待提交大数字 → 全屏看当前专案全部流水；点照片/手写/语音/打字 → 只看该类；范围=当前工作专案、只读',
+      '记住「当前工作专案」：点过的专案下次打开 / 点首页继续留在这里接着记；未选过则落收件箱'
+    ]},
+    {v:'v0.10.0',d:'2026-12-08 20:12',t:'AI 双通道：邮件提醒 + iCloud 任务档案手动启动',items:[
+      '保持邮件通道（提醒 AI），新增 iCloud 专案目录通道：每个专案固定一份 AI任务.md，内容同邮件，用户手动指给 AI 即可开工',
+      '点「交给 AI」一次同时准备两个通道：弹邮件草稿 + 生成任务档案；原型提供「复制任务档案 / 下载 AI任务.md」，正式版直接写入 iCloud 专案目录',
+      '任务档案含专案名、生成时间、全案历史脉络、本次新增全文、9 字段要求；与邮件同源，不再维护第二份内容'
+    ]},
+    {v:'v0.9.9',d:'2026-12-08 20:09',t:'邮件被预览面板拦截时加复制兜底',items:[
+      '点「交给 AI」仍一键弹邮件 + 标记交付；若 iframe/预览面板拦住 mailto，面板底部新增「复制收件人」「复制正文」',
+      '弹邮件改为先 window.open(mailto)，失败再退回 location.href；两种都失败时明确提示用复制兜底',
+      '复制正文包含收件人、主题、完整邮件正文，粘贴到邮件 App 即可发送'
+    ]},
+    {v:'v0.9.8',d:'2026-12-08 20:01',t:'AI 交付一键完成，去掉「已发出」二次确认',items:[
+      '点「交给 AI」：自动生成邮件草稿并同时把本批新资料标记交付，不用再回 App 点「已发出」',
+      '面板只保留「没发出？重新打开邮件草稿」+「完成」，不再让用户在两个按钮里判断',
+      'NEW/红点在弹出邮件时同步消失；没发出时仍可重开同一封草稿补发'
+    ]},
+    {v:'v0.9.7',d:'2026-12-08 19:48',t:'修交付后再输入不点亮 NEW + 采集页精简留空间给流水',items:[
+      '修复：已交付的记录里再补内容（录音/笔记/Mark/照片/手写）→ 清掉 deliveredAt，专案重新点亮 NEW；首页与专案页同步刷新',
+      '去掉采集页「记录时间线」区隔带（无意义、占画面），条数并入提示行',
+      '去掉录音三键上方「Mark 最左 / 长录居中 / 短录按住」说明行',
+      '压缩底部操作区：短录 88→72、长录 76→64、Mark 56→48，menu 按钮 50→40，内边距收紧——时间线可视空间多约 85px']},
+    {v:'v0.9.6',d:'2026-12-08 19:34',t:'专案操作收进「⋯」子选单 + 新资料变色提醒 + 一键弹邮件',items:[
+      '「AI 属性」「交给 AI」两个按钮收进卡片右侧「⋯」子选单——记录时频繁点卡片，不再误触这两个偶尔动作',
+      '有新资料待交付的专案：整卡换暖色底 + NEW 角标 + 橙色「⋯」带红点；点开才看到具体操作',
+      '点子选单「交给 AI」直接弹出邮件草稿，不用再点一次「打开」；面板里保留「重新打开」和「已发出·标记交付」',
+      '标记交付 / 结束专案后首页与专案页一起刷新，NEW 提醒同步消失']},
+    {v:'v0.9.5',d:'2026-12-08 19:22',t:'全案上下文交付 + 修专案卡片排版',items:[
+      '修正专案卡片：按钮移到专案名下方单独一行，不再挤压名字/副标题成竖排',
+      '「交给 AI」改为带全案：历史脉络（已交付记录的压缩索引）+ 本次新增全文',
+      'AI 基于整个专案的前后文出一份完整报告，不再只看新增那条；旧资料只读脉络不重读全文',
+      '新增一两条后按钮自动重新激活；全部交过才变「✓ 已交付」']},
+    {v:'v0.9.4',d:'2026-12-08 19:15',t:'专案「交给 AI」：只发新增未交付记录',items:[
+      '专案页每个卡片新增「🤖 交给 AI N」按钮，一键把该专案未交付的记录打包发到内置邮箱',
+      '发出后点「已发出 · 标记交付」，这几条不再重复导出；下次只发新内容，AI 不必重读历史',
+      '专案可标记「已结束」，结束后不再导出；专案历史弹窗里可重新开启',
+      '设置页新增「AI 收件邮箱」，与文件页原有的 3 个收件人分开，互不覆盖',
+      '邮件按专案输出目的 + 9 字段契约写出；附件仍在 iCloud 目录，不塞进邮件正文']},
+    {v:'v0.9.3',d:'2026-12-08 18:56',t:'采集页顶部压缩：状态区缩到原来 1/3',items:[
+      '标题栏与录音状态合并成紧凑两行，计时/状态/手写笔标识同排',
+      '收掉波形动画和长提示语，操作提示并入状态一行，时间线可视区更大']},
+    {v:'v0.9.2',d:'2026-12-08 14:50',t:'导航重构：首页 / 专案 / 文件 / 设置',items:[
+      '首页只做「快速记录」：一个大按钮 + 常记的 3 个专案，不再和版本说明挤在一起',
+      '第二个 tab 改成「专案」：进去是全部专案列表，点任意一个直接开始记',
+      '各版本更新说明从首页搬到 设置 → 版本更新，随时能翻',
+      '采集页不再占底部 tab：现场的入口只有「随手记」和「某个专案」两条路']},
+    {v:'v0.9.1',d:'2026-12-08 14:29',t:'底部三键重排，修误触',items:[
+      '长录键居中并放大（64→76），短录保持最右 88',
+      'Mark 与长录彻底分开（原先同组只隔 10px，打 Mark 会蹭到长录）',
+      '页面也发布了公开链接，别人不用登录就能体验']},
+    {v:'v0.9',d:'2026-12-08 13:39',t:'手写笔：配对 / 连线 / 书写',items:[
+      '「打字笔记」同排新增「手写笔」入口，采集页右上角有连线标识（灰=未连、绿=已连）',
+      '配对界面：搜索 → 连接 → 显示笔名与电量；可断开、重连',
+      '书写框架：点阵纸 + 笔/橡皮 + 三档笔宽 + 撤销/清空，笔迹/图案/签名三种形态',
+      '存成一条记录后进时间线，导出时算「手写」附件',
+      '本版边界：不支持离线书写与稍后同步；配对是演示，未接真实 Pencil 协议']},
+    {v:'v0.8',d:'2026-12-08 12:23',t:'区隔带 + 短录/Mark 对调',items:[
+      '录音状态与记录列表之间加固定区隔带，滚动内容不再贴着状态卡片',
+      '短录移到最右（右手拇指位），Mark 移到最左，并加了分组与分隔线',
+      '新增后时间线自动滚到最新一行']},
+    {v:'v0.7',d:'2026-12-08',t:'短录 / 长录 / Mark 三键分离',items:[
+      '短录按住即录、松手停；长录点一下持续录；Mark 只在长录中点亮',
+      '小于 1 秒的短录自动丢弃，避免误按产生空记录']},
+    {v:'v0.6.1',d:'2026-12-08',t:'采集页叠压与内网预览修复',items:[
+      '修掉采集页常驻、与首页重叠导致点不动的 bug',
+      '窄屏阈值调整、横向溢出收敛']}
+  ];
+  function renderVersions(){
+    var box=$('#changelog');if(!box)return;
+    box.innerHTML=CHANGELOG.map(function(c,i){
+      var open=i===0;
+      return '<div class="section" style="'+(open?'border-color:rgba(245,165,36,.4)':'')+'">'+
+        '<div class="section-head"><h3 style="'+(open?'color:var(--accent)':'')+'">'+c.v+' · '+esc(c.t)+'</h3>'+
+        '<span style="font-size:10px;color:var(--dim)">'+c.d+'</span></div>'+
+        '<div style="font-size:11px;line-height:1.85;color:var(--muted)">'+
+        c.items.map(function(x){return '· '+x}).join('<br>')+'</div></div>';
+    }).join('');
+  }
+
+  /* ---------- render: work ---------- */
+  function renderWork(){
+    var s=cur();if(!s)return;
+    var p=projectOf(s);
+    $('#w-name').textContent=s.name;
+    $('#w-meta').textContent=s.items.length+' 条采集 · 已录 '+mmss(elapsed(s));
+    $('#w-proj').textContent=p?'📁 '+p.name:'✎ 随手记';
+    $('#w-proj').className='badge'+(p?' projname':' live');
+    var markCount=s.items.filter(function(i){return i.kind==='marker'}).length;
+    var mb=$('#mb-cnt');if(mb)mb.textContent=markCount;
+    var dmb=document.getElementById('duo-mb-cnt');if(dmb)dmb.textContent=markCount;
+    syncDuoRec();
+
+    var longOn=state.recording&&state.recMode==='long';
+    var shortOn=state.recording&&state.recMode==='short';
+    var card=$('#rec-card');
+    card.classList.toggle('recording',state.recording);
+    var dock=$('#work-dock');
+    dock.classList.toggle('recording',state.recording);
+    dock.classList.toggle('recording-long',longOn);
+    dock.classList.toggle('recording-short',shortOn);
+    $('#rec-time').textContent=mmss(state.recording?(Date.now()-state.recStart)/1000:0);
+    var longBtn=$('#rec-btn');
+    if(longBtn){var ldi=longBtn.querySelector('.di');if(ldi)ldi.textContent=longOn?'■':'●'}
+    $('#rec-btn-label').textContent=longOn?'停止':'长录';
+    // v0.10.5：短录键在长录中兼作 Mark——外观与文案切换
+    var sdi=$('#short-btn-di'),slb=$('#short-btn-label'),ssub=$('#short-btn-sub');
+    if(sdi)sdi.textContent=longOn?'⚑':'🎙';
+    if(slb)slb.textContent=longOn?'Mark':'短录';
+    if(ssub)ssub.textContent=longOn?'点一下打点':'按住即录';
+    if(mb)mb.style.display=longOn?'':'none';
+    $('#rec-mode').innerHTML=state.recording?'<span class="live-dot"></span>'+(shortOn?'短录中 · 松手即停':longOn?'长录中 · 短录键点一下打 Mark':'长录中'):'准备就绪';
+    var hintEl=$('#rec-hint');if(hintEl)hintEl.textContent=shortOn?'短录中 · 松手即停':longOn?'长录中 · 短录键点一下打 Mark':'按住短录键 · 点长录键持续录';
+    // v0.10.7：Duo 短录键对齐手机页——长录中切换为 Mark 外观与文案，角标仅长录中显示
+    var ddi=$('#duo-short-di'),dsl=$('#duo-short-label'),dsub=$('#duo-short-sub');
+    if(ddi)ddi.textContent=longOn?'⚑':'🎙';
+    if(dsl)dsl.textContent=longOn?'Mark':'短录';
+    if(dsub)dsub.textContent=longOn?'点一下打点':'按住即录';
+    if(dmb)dmb.style.display=longOn?'':'none';
+
+    renderSummary();
+    syncRecFloat();
+    syncDisplay(); // v0.10.9：新采集进来后显示器按「有新内容才切」更新
+  }
+  // v0.10.3：长录音浮标——浮层打开时也显示，能看计时、能一键停
+  function syncRecFloat(){
+    var f=$('#rec-float');if(!f)return;
+    var on=state.recording&&state.recMode==='long';
+    f.classList.toggle('show',on);
+    if(on){var t=$('#rec-float-t');if(t)t.textContent=mmss((Date.now()-state.recStart)/1000)}
+  }
+  // v0.10.5：打 Mark——手机端短录键（长录中兼作 Mark）与 Duo Mark 键共用
+  function doMark(){
+    if(!state.recording||state.recMode!=='long'){
+      toast(state.recMode==='short'?'短录音不需要标签 · 长录中按 Mark 才有效':'请先点「长录」开始，录音中按 Mark 才打点');
+      return;
+    }
+    var s=cur();var at=sessionSec(s);
+    addItem('marker','Mark','用户在此处打了 Mark · '+mmss(at),{tag:'mark'});
+    toast('已在 '+mmss(at)+' 打 Mark · AI 会重点分析这里');
+  }
+
+  /* v0.10.1：采集页主画面 = 收集结果摘要。范围=当前工作专案的待提交新资料。 */
+  function scopeSessions(){
+    // 当前工作专案：没选专案时落收件箱（projectId 为空）
+    var pid=state.activeProjectId||'';
+    return state.sessions.filter(function(s){return (s.projectId||'')===pid});
+  }
+  function scopePendingSessions(){
+    // 待提交 AI：该专案里未交付、且不是空草稿的会话
+    return scopeSessions().filter(function(s){return !s.deliveredAt&&!isEmptyDraft(s)});
+  }
+  function countKinds(sessions){
+    var c={photo:0,ink:0,audio:0,note:0,marker:0,total:0};
+    sessions.forEach(function(s){s.items.forEach(function(it){
+      c.total++;if(c[it.kind]!=null)c[it.kind]++;
+    })});
+    return c;
+  }
+  function latestData(sessions,kind){
+    // 取当前专案里最新一条该类缩图数据（照片/手写）
+    var hit=null;
+    sessions.forEach(function(s){s.items.forEach(function(it){
+      if(it.kind===kind&&it.data&&(!hit||itemAbs(s,it)>itemAbs(hit.s,hit.it)))hit={s:s,it:it};
+    })});
+    return hit?hit.it.data:'';
+  }
+  function renderSummary(){
+    var box=$('#sum-card');if(!box)return;
+    var sessions=scopePendingSessions();
+    var c=countKinds(sessions);
+    var hot=state.lastKind||''; // 只有最近一次新增那类数字是红色
+    var hc=function(k){return hot===k?' hot':''};
+    var photoBg=latestData(sessions,'photo'), inkBg=latestData(sessions,'ink');
+    var demoBanner=(state.activeProjectId==='demo')
+      ?'<div class="sum-demo" id="sum-demo"><div><div class="t">🤖 看 AI 报告样张</div><div class="s">这份专案交给 AI 后长这样 · 首次体验先看效果</div></div><span class="go">查看 ›</span></div>'
+      :'';
+    box.innerHTML=demoBanner+
+      '<div class="sum-head" data-browse="all"><span class="lab">待提交 AI</span><span class="more">点数字看全部记录 ›</span></div>'+
+      '<div class="sum-main'+hc('__all')+'" data-browse="all">'+c.total+'</div>'+
+      '<div class="sum-grid">'+
+        '<div class="sum-tile" data-browse="photo"'+(photoBg?' style="background-image:url('+photoBg+')"':'')+'>'+
+          '<span class="wm'+hc('photo')+'">'+c.photo+'</span><span class="cap">照片</span></div>'+
+        '<div class="sum-tile" data-browse="ink"'+(inkBg?' style="background-image:url('+inkBg+')"':'')+'>'+
+          '<span class="wm'+hc('ink')+'">'+c.ink+'</span><span class="cap">手写</span></div>'+
+        '<div class="sum-side">'+
+          '<div class="sum-line" data-browse="audio"><span class="k">语音</span><span class="v'+hc('audio')+'">'+c.audio+'</span></div>'+
+          '<div class="sum-line" data-browse="note"><span class="k">打字</span><span class="v'+hc('note')+'">'+c.note+'</span></div>'+
+        '</div>'+
+      '</div>';
+  }
+
+  /* v0.10.1：全屏只读浏览。范围=当前工作专案全部记录（不只待提交），按类型筛选。 */
+  var BROWSE_FILTERS=[{k:'all',l:'全部'},{k:'photo',l:'照片'},{k:'ink',l:'手写'},{k:'audio',l:'语音'},{k:'note',l:'打字'},{k:'marker',l:'Mark'}];
+  function browseItems(){
+    var f=state.browseFilter||'all';
+    var all=[];
+    scopeSessions().forEach(function(s){s.items.forEach(function(it){all.push({s:s,it:it})})});
+    all.sort(function(a,b){return itemAbs(a.s,a.it)-itemAbs(b.s,b.it)});
+    return f==='all'?all:all.filter(function(x){return x.it.kind===f});
+  }
+  function renderBrowse(){
+    var box=$('#bw-list');if(!box)return;
+    var f=state.browseFilter||'all';
+    var p=state.projects.filter(function(x){return x.id===(state.activeProjectId||'')})[0];
+    var fl=BROWSE_FILTERS.filter(function(x){return x.k===f})[0]||BROWSE_FILTERS[0];
+    $('#bw-title').textContent=fl.l+'流水记录';
+    var list=browseItems();
+    $('#bw-meta').textContent='范围：'+(p?p.name:'随手记')+' · '+list.length+' 条 · 只读';
+    $('#bw-filter').innerHTML=BROWSE_FILTERS.map(function(x){
+      return '<button data-bfilter="'+x.k+'"'+(x.k===f?' class="on"':'')+'>'+x.l+'</button>';
+    }).join('');
+    box.innerHTML=list.length?list.map(function(x){
+      var s=x.s,it=x.it;
+      var meta=it.kind==='marker'?{l:'Mark',c:'#f5a524'}:{l:{photo:'照片',audio:'录音',note:'笔记',ink:'手写'}[it.kind]||it.kind,c:{photo:'#58a6ff',audio:'#f5a524',note:'#a371f7',ink:'#a371f7'}[it.kind]||'#8b98a9'};
+      var body=esc(it.detail||it.label);
+      var thumb=(it.kind==='photo'||it.kind==='ink')&&it.data
+        ?'<img class="thumb'+(it.kind==='ink'?' ink-thumb':'')+'" data-photo="'+it.id+'" src="'+it.data+'" alt="采集缩图">':'';
+      var audioBtn=it.kind==='audio'?'<button class="listen" data-audio="'+it.id+'">▶ 回听这段录音</button>':'';
+      var abs=absLabel(itemAbs(s,it));
+      return '<div class="titem" style="--c:'+meta.c+'" data-item="'+it.id+'"><div class="row">'+
+        '<span class="kind" style="color:'+meta.c+'">⚑ '+meta.l+'</span>'+
+        '<span class="ts"><b>'+esc(abs)+'</b></span></div>'+
+        '<div class="body'+(it.kind==='marker'?' mark-body':'')+'">'+body+'</div>'+audioBtn+thumb+
+        (it.loc?'<div class="loc">📍 '+esc(it.loc)+'</div>':'')+'</div>';
+    }).join(''):'<div class="empty">这个专案还没有'+fl.l+'记录</div>';
+  }
+
+  /* ---------- render: package ---------- */
+  function deliverMode(s){return s.deliverMode||'both'}
+  function buildEnvelope(s){
+    var proj=projectOf(s),pur=purposeOf(proj);
+    var items=s.items.slice().sort(function(a,b){return a.at-b.at});
+    var dm=deliverMode(s);
+    var photos=items.filter(function(i){return i.kind==='photo'}).map(function(i){return {time:mmss(i.at),absolute_time:absFull(itemAbs(s,i)),label:i.label,detail:i.detail}});
+    var notes=items.filter(function(i){return i.kind==='note'}).map(function(i){return {time:mmss(i.at),absolute_time:absFull(itemAbs(s,i)),detail:i.detail}});
+    var inks=items.filter(function(i){return i.kind==='ink'}).map(function(i){
+      return {time:mmss(i.at),absolute_time:absFull(itemAbs(s,i)),form:i.inkForm||'手写笔迹',strokes:i.strokes||0,input:i.pen||'触摸模拟',label:i.label,detail:i.detail,attached:!!i.data};
+    });
+    var audio=items.filter(function(i){return i.kind==='audio'}).map(function(i){
+      var o={time:mmss(i.at),absolute_time:absFull(itemAbs(s,i)),label:i.label,duration_hint:i.detail};
+      if(dm!=='audio'&&i.transcript&&i.transcript.segments&&i.transcript.segments.length){
+        o.transcript_source=i.transcript.source==='demo'?'演示转写（原型，非正式识别）':'设备端识别';
+        o.transcript_status=i.transcript.status||'draft';
+        o.transcript=i.transcript.segments.map(function(g){
+          return {at:mmss(g.at),text:g.text,low_confidence:!!g.low,jump:audioForMark({at:i.at+g.at})?mmss(g.at):null};
+        });
+        o.transcript_notice='文字稿由语音自动转写，可能有误；关键数字、人名请回听原音频核对，原音频永久保留。';
+      }
+      return o;
+    });
+    var markers=items.filter(function(i){return i.kind==='marker'}).map(function(i){
+      return {time:mmss(i.at),absolute_time:absFull(itemAbs(s,i)),seconds:i.at,type:i.tag,label:i.label,detail:i.detail,context_window_sec:30,window:[mmss(Math.max(0,i.at-30)),mmss(i.at+30)]};
+    });
+    return {
+      envelope_version:'1.0',
+      session:{id:s.id,name:s.name,entry:'随手记',project:projectOf(s)?projectOf(s).name:'收件箱',storage:ICLOUD_ROOT+'/'+(projectOf(s)?projectOf(s).name:'_收件箱')+'/',created_at:new Date(s.createdAt).toISOString(),duration:mmss(elapsed(s))},
+      output_purpose:pur?{project:proj.name,format:pur.format||'自定义',goal:pur.goal||'',note:pur.note||''}:null,
+      delivery:{mode:dm,label:{text:'只要文字稿',both:'文字稿＋原音频',audio:'只要原语音'}[dm],
+        include_audio:dm!=='text',include_transcript:dm!=='audio',
+        notice:dm==='text'?'本次只交文字稿，原音频未随包附上但永久保留在随手记':dm==='audio'?'本次只交原语音，未附文字稿':'文字稿＋原音频一起交付，文字稿供快速阅读，音频供核对'},
+      task_frame:{
+        role:'专业业务助理',
+        goal:pur&&pur.goal?pur.goal:'基于本次现场采集资料，输出结构化复盘报告',
+        context:'现场只有一个随手记入口，用户未标注场景与客户。资料包含照片、录音时间点、打点标记与即时笔记。'+(pur&&pur.note?' 补充要求：'+pur.note:''),
+        ai_classification:{
+          required:true,
+          scene_candidates:CLASSIFY_SCENES,
+          customer:'用户有很多客户且分类不同，请从内容中识别客户名称与类别；无法确认时标记「待确认」，不要猜测',
+          note:'本任务由 AI 完成，现场不要求用户手工分类'
+        },
+        analysis_scope:'混合模式：全文做索引，打点做深度分析；±30 秒上下文窗口仅供 AI 判断，不展示给人'
+      },
+      materials:{photos:photos,audio:audio,notes:notes,inks:inks,markers:markers},
+      output_contract:{
+        format:pur&&pur.format?[pur.format,'Excel','PDF']:['Excel','PDF'],
+        primary_format:pur&&pur.format?pur.format:'Excel + PDF',
+        fields:FIELDS,
+        unknown_policy:'标记待确认，不猜测；关键数字需人工复核',
+        local_processing:'不做 OCR / 翻译 / 转写，由后端 AI 处理'
+      },
+      acceptance_criteria:[
+        '九个标准字段齐全，缺失项写「待确认」',
+        '每条结论可回溯到原始采集项（时间索引）',
+        '打点标记深挖掘，录音全文只做索引',
+        '场景与客户归属由 AI 从内容判断，无法确认写「待确认」',
+        '不臆测关键数字与未记录的事实',
+        '输出可直接用于 Excel 归档与 PDF 交付'
+      ]
+    };
+  }
+  function highlight(json){
+    return esc(json)
+      .replace(/(&quot;(?:\\.|[^&])*?&quot;\s*:)/g,'<span class="jk">$1</span>')
+      .replace(/(&quot;(?:\\.|[^&])*?&quot;)/g,'<span class="js">$1</span>')
+      .replace(/\b(true|false|null)\b/g,'<span class="jb">$1</span>');
+  }
+  function buildMarkdown(s){
+    var env=buildEnvelope(s);
+    var L=[];
+    L.push('# '+s.name);
+    L.push('');
+    L.push('- 专案：'+(projectOf(s)?projectOf(s).name:'收件箱'));
+    L.push('- 存放位置：`'+env.session.storage+'`');
+    L.push('- 采集时间：'+new Date(s.createdAt).toLocaleString('zh-CN',{hour12:false}));
+    L.push('- 交付形态：'+env.delivery.label+'（'+env.delivery.notice+'）');
+    L.push('');
+    var pur=env.output_purpose;
+    if(pur){
+      L.push('## ⭐ 这份档案要做什么（专案输出目的 · 请 AI 优先看这里）');
+      L.push('- 输出形态：'+pur.format);
+      L.push('- 目标：'+(pur.goal||'按专案属性处理'));
+      if(pur.note)L.push('- 补充要求：'+pur.note);
+      L.push('');
+    }
+    L.push('> 本文件在采集过程中实时写入，内容随记录自动增长。需要出报告时，把这份文件和附件一起交给 AI，按下面「给 AI 的说明」处理即可。');
+    L.push('');
+    L.push('## 一、给 AI 的说明（需要出报告时才用）');
+    L.push('- 角色：'+env.task_frame.role);
+    L.push('- 目标：'+env.task_frame.goal);
+    L.push('- 背景：'+env.task_frame.context);
+    L.push('- 分析范围：'+env.task_frame.analysis_scope);
+    L.push('');
+    L.push('## 二、需要你判断（现场未做分类）');
+    L.push('- 场景分类：从「'+CLASSIFY_SCENES.join(' / ')+'」中选一个');
+    L.push('- 客户归属：从内容中识别客户名称与类别；识别不出写「待确认」，不要猜测');
+    L.push('');
+    L.push('## 三、采集资料');
+    L.push('');
+    L.push('### 时间线（按发生顺序）');
+    var items=s.items.slice().sort(function(a,b){return a.at-b.at});
+    if(!items.length)L.push('- （本次无采集内容）');
+    items.forEach(function(it){
+      var t=mmss(it.at), abs=absFull(itemAbs(s,it));
+      var loc=it.loc?' ｜ 📍 '+it.loc:'';
+      if(it.kind==='marker')L.push('- ['+abs+' · 会话内 '+t+'] 【'+it.label+'】'+it.detail+loc);
+      else if(it.kind==='photo')L.push('- ['+abs+' · 会话内 '+t+'] [照片] '+it.detail+'（见附件）'+loc);
+      else if(it.kind==='audio')L.push('- ['+abs+' · 会话内 '+t+'] [录音] '+it.detail+'（见附件）'+loc);
+      else if(it.kind==='ink')L.push('- ['+abs+' · 会话内 '+t+'] [手写 · '+(it.inkForm||'手写笔迹')+'] '+it.detail+'（笔迹图片见附件）'+loc);
+      else L.push('- ['+abs+' · 会话内 '+t+'] [笔记] '+it.detail+loc);
+    });
+    L.push('');
+    if(env.materials.markers.length){
+      L.push('### Mark 打点（AI 需重点分析，参考 ±30 秒上下文）');
+      env.materials.markers.forEach(function(m){
+        L.push('- '+m.absolute_time+'（会话内 '+m.time+'）'+m.label+'（上下文 '+m.window[0]+'–'+m.window[1]+'）：'+m.detail);
+      });
+      L.push('');
+    }
+    var dm=deliverMode(s);
+    if(dm!=='audio'){
+      var audiosWithTx=env.materials.audio.filter(function(a){return a.transcript&&a.transcript.length});
+      if(audiosWithTx.length){
+        L.push('### 录音文字稿（供快速阅读 · 关键处请回听原音频核对）');
+        audiosWithTx.forEach(function(a){
+          L.push('**'+a.label+'** · '+a.absolute_time+' · 源：'+a.transcript_source+' · 状态：'+a.transcript_status);
+          a.transcript.forEach(function(g){
+            L.push('- ['+g.at+']'+g.text+(g.low_confidence?' ⚠可能转错，请核对':''));
+          });
+          L.push('');
+        });
+      }
+    }
+    L.push('### 附件清单');
+    var attN=0;
+    if(env.materials.photos.length)env.materials.photos.forEach(function(p){attN++;L.push('- 附件'+attN+'：'+p.detail+'（照片）')});
+    if(env.materials.inks.length)env.materials.inks.forEach(function(k){attN++;L.push('- 附件'+attN+'：'+k.form+'（手写笔迹 · '+(k.attached?'图片随附':'图片未随附')+' · 笔：'+k.input+'）')});
+    if(dm!=='text'&&env.materials.audio.length)env.materials.audio.forEach(function(a){attN++;L.push('- 附件'+attN+'：'+a.label+'（录音）')});
+    if(dm==='text'&&env.materials.audio.length)L.push('- （本次只交文字稿，原音频未随包附上，但永久保留在随手记）');
+    if(!attN)L.push('- （无随包附件）');
+    L.push('');
+    L.push('## 四、输出契约');
+    L.push('- 格式：Excel + PDF');
+    L.push('- 标准字段（9 个）：'+FIELDS.join(' / '));
+    L.push('- 未知信息：标记「待确认」，不猜测；关键数字需人工复核');
+    L.push('- 语音转写：'+(dm==='audio'?'本次未附文字稿':'文字稿为'+(audiosWithTx.length?'演示转写（原型）':'待生成')+'，仅供快速阅读；关键数字/人名以原音频为准'));
+    L.push('');
+    L.push('## 五、验收标准');
+    env.acceptance_criteria.forEach(function(c,i){L.push((i+1)+'. '+c)});
+    L.push('');
+    L.push('---');
+    L.push('信封版本 '+env.envelope_version+' · 会话 '+env.session.id+' · 时长 '+env.session.duration);
+    return L.join('\n');
+  }
+  function currentText(){
+    var s=cur();if(!s)return '';
+    return state.fmt==='md'?buildMarkdown(s):JSON.stringify(buildEnvelope(s),null,2);
+  }
+  function renderPackage(){
+    var s=cur();if(!s)return;
+    var env=buildEnvelope(s);
+    $('#pkg-sub').textContent='「'+s.name+'」· 已随采集动作实时写入，不需要点保存';
+    var pur=env.output_purpose;
+    $('#pkg-stats').innerHTML=(pur?'<div class="pill" style="border-color:rgba(245,165,36,.5)"><b>🎯 '+esc(pur.format)+'</b>输出目的</div>':'')+
+      '<div class="pill"><b>'+env.materials.photos.length+'</b>照片</div>'+
+      '<div class="pill"><b>'+env.materials.audio.length+'</b>录音</div>'+
+      '<div class="pill"><b>'+env.materials.markers.length+'</b>打点</div>'+
+      '<div class="pill"><b>'+env.materials.notes.length+'</b>笔记</div>'+
+      '<div class="pill"><b>'+(env.materials.inks||[]).length+'</b>手写</div>';
+    var dm=deliverMode(s),d=env.delivery;
+    $$('#deliver-switch button').forEach(function(b){b.classList.toggle('on',b.dataset.deliver===dm)});
+    $('#deliver-tip').innerHTML='<b style="color:var(--text)">当前：'+esc(d.label)+'</b> · '+esc(d.notice)+
+      (dm!=='audio'?((s.items.filter(function(i){return i.kind==='audio'&&i.transcript&&i.transcript.segments.length}).length)?' 文字稿已生成。':' 本条还没有文字稿，回采集页点录音条目的「转文字」。'):'');
+    var text=currentText();
+    $('#pkg-code').innerHTML=state.fmt==='md'?esc(text):highlight(text);
+    var folder=projectOf(s)?projectOf(s).name:'_收件箱';
+    $('#pkg-path').innerHTML='iCloud Drive/项目速记/采集/<b style="color:var(--accent)">'+esc(folder)+'</b>/<br>'+
+      '&nbsp;&nbsp;├ 2026-12-07_'+esc(s.name.slice(0,14))+'.md<br>'+
+      '&nbsp;&nbsp;└ attachments/ ('+env.materials.photos.length+' 张照片 · '+(env.materials.inks||[]).length+' 张手写 · '+env.materials.audio.length+' 段录音)';
+    $('#code-title').textContent=state.fmt==='md'?'文件内容 · Markdown':'文件内容 · JSON（程序对接用）';
+    $$('.fmt-switch button').forEach(function(b){b.classList.toggle('on',b.dataset.fmt===state.fmt)});
+    var m=s.mail||{to:[],at:''};
+    ['mail-to1','mail-to2','mail-to3'].forEach(function(id,i){
+      var el=document.getElementById(id);if(el)el.value=(m.to&&m.to[i])||'';
+    });
+    var atEl=document.getElementById('mail-at');if(atEl)atEl.value=m.at||'';
+    setMailStatus(s);
+    $('#contract-list').innerHTML=[
+      ['输出格式','Excel + PDF'],
+      ['标准字段',FIELDS.length+' 个：'+FIELDS.join(' / ')],
+      ['分析范围','混合模式 · 全文索引 + 打点深分析'],
+      ['AI 分类','场景（客户拜访/旅游记账/工作流水）+ 客户归属，由 AI 判断'],
+      ['打点窗口','±30 秒仅供 AI 判断，不展示给人'],
+      ['未知信息','标记待确认，不猜测'],
+      ['多 AI 比对','已移除 · 单一标准信封']
+    ].map(function(r){return '<div class="crow"><span>'+r[0]+'</span><span>'+esc(r[1])+'</span></div>'}).join('');
+  }
+  function renderSettings(){
+    var tg=$('#geo-toggle'), nt=$('#geo-note');
+    var am=document.getElementById('ai-mail');if(am)am.value=state.aiMail||'';
+    if(tg)tg.classList.toggle('on',!!state.geoOn);
+    if(nt)nt.textContent=state.geoOn
+      ?'当前：开启 · 新采集会记录位置；关闭后不再记录，已有记录不受影响'
+      :'当前：关闭 · 新采集不再记录位置；已有记录仍保留';
+    $('#spec-list').innerHTML=SPECS.map(function(x,i){
+      return '<div class="spec"><div class="n">'+(i+1)+'</div><div class="c"><div class="t">'+x[0]+'</div><div class="d">默认：'+esc(x[1])+'<br>'+esc(x[2])+'</div></div><div class="st">待确认</div></div>';
+    }).join('');
+  }
+  function toggleGeo(){
+    state.geoOn=!state.geoOn;save();renderSettings();
+    toast(state.geoOn?'位置记录已开启':'位置记录已关闭');
+  }
+
+  /* ---------- actions ---------- */
+  function openPhoto(id){
+    var s=cur();if(!s)return;
+    var it=s.items.filter(function(i){return i.id===id})[0];
+    if(!it||!it.data){toast('这张照片还没有内容');return}
+    state.viewPhotoId=id;
+    $('#pv-img').src=it.data;
+    var isInk=it.kind==='ink';
+    $('#pv-title').textContent=(isInk?'手写笔迹 · ':'照片检查 · ')+absLabel(itemAbs(s,it));
+    var pri=document.querySelector('#photo-view .pv-actions .pri');
+    if(pri)pri.textContent=isInk?'✎ 再写一张':'📷 糊了，重拍';
+    $('#photo-view').classList.add('show');
+  }
+  function closePhoto(){$('#photo-view').classList.remove('show');state.viewPhotoId=null}
+  /* ---------- audio player ---------- */
+  function openAudio(id,startPos){
+    var s=cur();if(!s)return;
+    var it=s.items.filter(function(i){return i.id===id})[0];
+    if(!it||it.kind!=='audio')return;
+    pauseAudio();
+    state.viewAudioId=id;
+    state.playPos=(typeof startPos==='number')?Math.min(audioDurFor(it),Math.max(0,startPos)):0;
+    var suffix=(typeof startPos==='number'&&startPos>0)?' · 定位到 '+mmss(startPos):'';
+    $('#av-title').textContent='录音回听 · '+absLabel(itemAbs(s,it))+' 起'+suffix+(it.loc?' · 📍':'');
+    renderAudioMarks();updateAudioUI();
+    $('#audio-view').classList.add('show');
+  }
+  function audioDurFor(a){return a&&a.dur?a.dur:60}
+  /* ---------- transcript（录音转文字 · 原型演示） ----------
+     原型无法真跑语音识别，这里生成「演示转写」让用户感受交互：
+     可编辑、每句带时间戳可回听、低置信度高亮、可弃用文字稿，原录音永久保留。
+     正式版这里换成设备端识别引擎（如 WhisperKit / SFSpeechRecognizer）的真实结果即可。 */
+  function demoTranscript(s,it){
+    var dur=audioDurFor(it),marks=audioMarksFor(s,it);
+    var segs=[];
+    var t0=0;
+    segs.push({at:t0,text:'（演示转写）今天主要聊了续约价格和下一步安排。',low:false});
+    marks.forEach(function(m){
+      var rel=m.at-it.at;
+      segs.push({at:rel,text:m.detail||'这里打了个 Mark',low:/报价|折扣|预算|万|%|折/.test(m.detail||'')});
+    });
+    segs.push({at:Math.max(1,dur-15),text:'（演示转写）下周之前把新版报价发出去，我再跟对方确认一次。',low:false});
+    return {segments:segs,status:'draft',source:'demo',createdAt:Date.now()};
+  }
+  function audioMarksFor(s,a){
+    if(!s||!a)return[];
+    var start=a.at,end=a.at+audioDurFor(a);
+    return s.items.filter(function(i){return i.kind==='marker'&&i.at>=start&&i.at<=end}).sort(function(x,y){return x.at-y.at});
+  }
+  function ensureTranscript(id){
+    var s=cur();if(!s)return null;
+    var it=s.items.filter(function(i){return i.id===id&&i.kind==='audio'})[0];if(!it)return null;
+    if(!it.transcript)it.transcript=demoTranscript(s,it);
+    return it;
+  }
+  function transcriptSheet(id){
+    var s=cur(),it=ensureTranscript(id);if(!it||!s)return;
+    var tr=it.transcript;
+    var lowN=tr.segments.filter(function(g){return g.low}).length;
+    var html='<h3>📝 文字稿 · '+esc(it.label||'录音')+'</h3>'+
+      '<div class="tx-banner">这是<b>演示转写</b>：网页原型无法真跑语音识别，文字是按这段里的 Mark 生成的示例。正式版会接设备端识别引擎出真实文字。<br>要点：<b>原录音始终保留</b>，文字稿可改、可弃用，绝不覆盖录音；橙色「可能转错」的句子请重点核对。</div>'+
+      '<div style="font-size:10px;color:var(--muted);margin:-2px 0 10px">共 '+tr.segments.length+' 句'+(lowN?' · '+lowN+' 句可能转错':'')+' · 状态：'+(tr.status==='edited'?'已校对':'草稿')+'</div>'+
+      '<div id="tx-list">'+tr.segments.map(function(g,i){
+        return '<div class="tx-seg'+(g.low?' low':'')+'">'+
+          '<div class="tx-head"><button class="t" data-tx-jump="'+i+'">▶ '+mmss(Math.max(0,g.at))+'</button>'+
+          (g.low?'<span class="tag">⚠ 可能转错，请核对</span>':'<span class="ok">✓ 识别较稳</span>')+
+          '<button class="chk" data-tx-ok="'+i+'">'+(g.low?'标记已核对':'取消已核对')+'</button></div>'+
+          '<textarea data-tx-seg="'+i+'" placeholder="这句话转写错了？直接在这里改">'+esc(g.text)+'</textarea></div>';
+      }).join('')+'</div>'+
+      '<div class="tx-tools"><button id="tx-jump-all">▶ 从头回听录音</button><button id="tx-mark-all">✓ 全部标记已核对</button></div>'+
+      '<button class="sheetbtn" id="tx-save">保存文字稿</button>'+
+      '<button class="cancel" id="tx-drop" style="margin-top:9px;color:#f85149">放弃文字稿（原录音保留）</button>';
+    openSheet(html,null);
+    $$('#tx-list textarea').forEach(function(ta){
+      ta.addEventListener('input',function(){
+        var g=tr.segments[Number(ta.dataset.txSeg)];
+        if(g){g.text=ta.value;tr.status='edited';save();}
+      });
+    });
+    $$('[data-tx-ok]').forEach(function(b){
+      b.onclick=function(){var g=tr.segments[Number(b.dataset.txOk)];if(g){g.low=!g.low;tr.status='edited';save();transcriptSheet(id)}};
+    });
+    $$('[data-tx-jump]').forEach(function(b){
+      b.onclick=function(){var g=tr.segments[Number(b.dataset.txJump)];closeSheet();openAudio(id,Math.max(0,g.at));toast('已跳到 '+mmss(Math.max(0,g.at))+' · 点播放核对')};
+    });
+    $('#tx-jump-all').onclick=function(){closeSheet();openAudio(id,0);toast('从头回听 · 边听边对照文字稿')};
+    $('#tx-mark-all').onclick=function(){tr.segments.forEach(function(g){g.low=false});tr.status='edited';save();transcriptSheet(id);toast('已全部标记为核对过')};
+    $('#tx-save').onclick=function(){tr.status='edited';save();renderWork();closeSheet();toast('文字稿已保存 · 原录音保留')};
+    $('#tx-drop').onclick=function(){it.transcript=null;save();renderWork();closeSheet();toast('已弃用文字稿 · 原录音仍在时间线')};
+  }
+  function closeAudio(){
+    pauseAudio();$('#audio-view').classList.remove('show');
+    state.viewAudioId=null;
+  }
+  function audioItem(){var s=cur();return s&&state.viewAudioId?s.items.filter(function(i){return i.id===state.viewAudioId})[0]:null}
+  function audioDur(){var a=audioItem();if(!a)return 0;return a.dur||60}
+  // 找到覆盖某个 Mark 时间点的录音，用于「点 Mark 直接回听那一刻」
+  function audioForMark(m){
+    var s=cur();if(!s)return null;
+    return s.items.filter(function(i){
+      return i.kind==='audio'&&m.at>=i.at&&m.at<=i.at+(i.dur||60);
+    }).sort(function(a,b){return a.at-b.at})[0]||null;
+  }
+  // 这段录音内的 Mark：时间点落在 [录音起点, 起点+时长] 区间
+  function audioMarks(){
+    var s=cur(),a=audioItem();if(!s||!a)return [];
+    var start=a.at,end=a.at+audioDur();
+    return s.items.filter(function(i){return i.kind==='marker'&&i.at>=start&&i.at<=end})
+      .sort(function(x,y){return x.at-y.at});
+  }
+  function renderAudioMarks(){
+    var marks=audioMarks(),dur=audioDur();
+    var track=$('#av-track');
+    $$('.av-marker').forEach(function(m){m.remove()});
+    marks.forEach(function(m){
+      var pct=Math.min(100,Math.max(0,(m.at-audioItem().at)/dur*100));
+      var dot=document.createElement('div');dot.className='av-marker';dot.style.left=pct+'%';dot.style.top='100%';
+      dot.setAttribute('data-jump',m.at);dot.title=mmss(m.at-audioItem().at)+' · '+m.detail;
+      track.appendChild(dot);
+    });
+    $('#av-marks').innerHTML='<h4>这段录音里的 Mark · 点一下直接跳到那个位置</h4>'+
+      (marks.length?marks.map(function(m){
+        var rel=m.at-audioItem().at;
+        return '<div class="av-mark" data-jump="'+m.at+'"><span class="t">'+mmss(rel)+'</span><span class="d">'+esc(m.detail)+'</span></div>';
+      }).join(''):'<div class="empty">这段录音里还没有 Mark</div>');
+  }
+  function updateAudioUI(){
+    var d=audioDur(),p=state.playPos;
+    $('#av-cur').textContent=mmss(p);$('#av-dur').textContent=mmss(d);
+    var pct=d?Math.min(100,p/d*100):0;
+    $('#av-fill').style.width=pct+'%';$('#av-head').style.left=pct+'%';
+    $('#av-play').textContent=state.playing?'❚❚':'▶';
+  }
+  function togglePlay(){
+    if(state.playing){pauseAudio();return}
+    var a=audioItem();if(!a)return;
+    state.playing=true;updateAudioUI();
+    state.playTimer=setInterval(function(){
+      state.playPos+=1;
+      if(state.playPos>=audioDur()){state.playPos=0;pauseAudio()}
+      updateAudioUI();
+    },1000);
+  }
+  function pauseAudio(){state.playing=false;if(state.playTimer){clearInterval(state.playTimer);state.playTimer=null}updateAudioUI()}
+  function seek(pos){state.playPos=Math.min(audioDur(),Math.max(0,pos));updateAudioUI()}
+  function savePhoto(){
+    var id=state.viewPhotoId;var s=cur();if(!s||!id)return;
+    var it=s.items.filter(function(i){return i.id===id})[0];
+    if(!it||!it.data){toast('这张照片还没有内容');return}
+    var a=document.createElement('a');a.href=it.data;
+    a.download=it.label.replace(/[\\/:*?"<>|]/g,'_')+'_'+mmss(it.at).replace(':','')+'.jpg';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    toast('照片已下载，可和 .md 一起交给 AI');
+  }
+  function retake(id){
+    var pid=id||state.viewPhotoId;
+    var s=pid?cur():null;
+    var it=s?s.items.filter(function(i){return i.id===pid})[0]:null;
+    if(it&&it.kind==='ink'){closePhoto();openInk();return} // 笔迹不重拍，直接再写一张
+    state.retakeId=pid;closePhoto();
+    $('#file-input').click();
+  }
+
+  function addItem(kind,label,detail,extra){
+    var s=cur();if(!s){toast('请先选择会话');return}
+    var at=sessionSec(s); // 统一基准：相对会话开始的秒数
+    var loc=state.geoOn&&state.geoLoc?state.geoLoc:''; // 受总开关控制
+    var it={id:uid(),kind:kind,at:at,atAbs:Date.now(),label:label,detail:detail,loc:loc};
+    if(extra)for(var k in extra)it[k]=extra[k];
+    if(kind==='audio'&&state.audioUrl)it.audioUrl=state.audioUrl;
+    // v0.9.7：已交付的记录里再补内容 → 重新点亮 NEW（这条又有新资料要给 AI 了）
+    if(s.deliveredAt){delete s.deliveredAt;renderHome()}
+    // v0.10.1：记住最近一次新增的类型，摘要卡里只有这一类数字变红（Mark 不单列，不参与红色）
+    if(kind==='photo'||kind==='ink'||kind==='audio'||kind==='note')state.lastKind=kind;
+    s.items.push(it);state.newItemId=it.id;save();renderWork();
+    scrollToLatest();
+  }
+  // 新增采集后滚到「刚进来那一条」。时间线按 at 排序，新条目未必在末尾，
+  // 所以用 NEW 标记精确定位并居中，而不是盲目滚到底部。
+  function scrollToLatest(){
+    var place=function(){
+      var m=document.querySelector('.work-mid');if(!m)return;
+      var t=m.querySelector('.titem.is-new');
+      if(t){
+        var mr=m.getBoundingClientRect(),tr=t.getBoundingClientRect();
+        m.scrollTop+=(tr.top-mr.top)-(m.clientHeight-t.offsetHeight)/2;
+      }else{
+        m.scrollTop=m.scrollHeight;
+      }
+    };
+    place();                     // 同步立即滚，不依赖 rAF
+    requestAnimationFrame(place); // 兜底：布局稳定后再对齐一次
+  }
+
+  /* mode: 'short' 按住即录（松手停、不需标签）| 'long' 点击持续录（此时 Mark 才生效） */
+  function startRec(mode){
+    var s=cur();if(!s)return;
+    state.recording=true;state.recMode=mode||'long';state.recStart=Date.now();state.recAt=elapsed(s);state.audioUrl=null;state.chunks=[];
+    state.micMode='demo';
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder){
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+        if(!state.recording){stream.getTracks().forEach(function(t){t.stop()});return}
+        state.stream=stream;state.micMode='real';
+        try{
+          var mr=new MediaRecorder(stream);
+          mr.ondataavailable=function(e){if(e.data&&e.data.size)state.chunks.push(e.data)};
+          mr.onstop=function(){
+            if(state.chunks.length){state.audioUrl=URL.createObjectURL(new Blob(state.chunks,{type:mr.mimeType||'audio/webm'}))}
+          };
+          mr.start();state.mr=mr;
+        }catch(e){state.micMode='demo'}
+        renderWork();
+      }).catch(function(){state.micMode='demo';renderWork()});
+    }
+    state.timer=setInterval(function(){
+      if(!state.recording)return;
+      var elapsedStr=mmss((Date.now()-state.recStart)/1000);
+      var t=document.querySelector('#rec-time');if(t)t.textContent=elapsedStr;
+      var g=document.getElementById('g-rec');if(g)g.textContent=elapsedStr;
+      var m=document.querySelector('#w-meta');if(m)m.textContent='进行中 · 已进行 '+mmss(elapsed(s));
+      syncRecFloat(); // v0.10.3：浮层打开时仍更新浮标计时
+    },250);
+    renderWork();
+  }
+  function stopRec(){
+    var mode=state.recMode||'long';
+    state.recording=false;clearInterval(state.timer);
+    var dur=Math.floor((Date.now()-state.recStart)/1000);
+    var recStartSec=state.recAt; // 录音起点（会话秒），Mark 才能对准区间
+    var isReal=state.micMode==='real';
+    // 短录太短（<1 秒）视为误触，不生成空片段
+    if(mode==='short'&&dur<1){
+      if(state.mr&&state.mr.state!=='inactive'){try{state.mr.stop()}catch(e){}}
+      if(state.stream){state.stream.getTracks().forEach(function(t){t.stop()});state.stream=null}
+      state.mr=null;state.recMode='';state.audioUrl=null;
+      save();renderWork();toast('按太短了 · 至少按住 1 秒才存');
+      return;
+    }
+    function finalize(){
+      var tag=mode==='short'?'短录音 · 按住即录':'长录音 · 可打 Mark';
+      addItem('audio','录音',tag+' · '+mmss(dur)+(isReal?'（真实录音 · 可回听）':'（演示模式）'),
+        {dur:dur,at:recStartSec,recAt:recStartSec,atAbs:state.recStart,recMode:mode});
+      state.audioUrl=null;save();renderWork();scrollToLatest();
+      toast(mode==='short'?'短录音已存 · 松手即停，不需要标签':'长录音已结束 · 点时间线「回听」可跳转 Mark');
+    }
+    var mr=state.mr;
+    if(mr&&mr.state!=='inactive'){
+      mr.onstop=function(){
+        if(state.chunks.length){state.audioUrl=URL.createObjectURL(new Blob(state.chunks,{type:mr.mimeType||'audio/webm'}))}
+        finalize();
+      };
+      try{mr.stop()}catch(e){finalize()}
+    }else{
+      finalize();
+    }
+    if(state.stream){state.stream.getTracks().forEach(function(t){t.stop()});state.stream=null}
+    state.mr=null;state.recMode='';
+  }
+
+  function openSheet(html,onSubmit,large){
+    var sh=$('#sheet');
+    sh.innerHTML=html;
+    sh.classList.toggle('sheet-lg',!!large); // v0.10.3：文字笔记用接近全屏的大对话框
+    $('#mask').classList.add('show');
+    state.modalSubmit=onSubmit||null;
+    var first=$('#sheet .inp')||$('#sheet .txt');if(first)setTimeout(function(){first.focus()},80);
+  }
+  function closeSheet(){$('#mask').classList.remove('show');state.modalSubmit=null}
+
+  // 一键直达：不再弹标题/专案确认框，按下即开始记录，标题按时间自动命名
+  function autoName(){
+    var d=new Date();
+    var base='Any note · '+(d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    var name=base,n=1;
+    while(state.sessions.some(function(s){return s.name===name})){n++;name=base+' ('+n+')'}
+    return name;
+  }
+  // 点专案 = 临时进入该专案最近的一条记录（能回放、能继续记）；不改首页专案
+  function openProject(pid){
+    pid=pid||'';
+    // v0.10.2：activeProjectId 只表示「当前打开的采集页」，首页专案 homeProjectId 不受影响
+    state.activeProjectId=pid;
+    var s=pickProjectSession(pid);
+    var hadItems=s.items&&s.items.length>0;
+    state.curId=s.id;save();go('work');
+    toast((hadItems?'打开上次记录 · ':'继续记录 · ')+(projectName(pid)||'随手记'));
+  }
+  function projectName(pid){
+    var p=state.projects.filter(function(x){return x.id===pid})[0];
+    return p?p.name:'';
+  }
+  function isEmptyDraft(s){return s.status!=='done'&&(!s.items||!s.items.length)}
+  function newSession(projectId){
+    var pid=(projectId===undefined?(state.pendingProject||''):projectId)||'';
+    state.activeProjectId=pid; // v0.10.1 新建即设为当前工作专案
+    var s={id:uid(),name:autoName(),projectId:pid,createdAt:Date.now(),status:'active',items:[],duration:0};
+    state.sessions.push(s);state.curId=s.id;state.pendingProject=null;save();
+    closeSheet();go('work');
+    var p=state.projects.filter(function(x){return x.id===pid})[0];
+    toast(p?'已开始记录 · 记入「'+p.name+'」':'随手记已开始');
+    return s;
+  }
+  function renameSheet(){
+    var s=cur();if(!s)return;
+    openSheet('<h3>改个标题</h3><label class="field">标题（默认按时间自动命名）</label>'+
+      '<input class="inp" id="f-rename" value="'+esc(s.name)+'">'+
+      '<button class="sheetbtn" id="f-ok">保存</button><button class="cancel" id="f-cancel">取消</button>',function(){
+      var v=($('#f-rename').value||'').trim();
+      if(!v){toast('标题不能为空');return false}
+      s.name=v;save();closeSheet();renderWork();renderHome();toast('标题已更新');return true;
+    });
+    $('#f-ok').onclick=function(){state.modalSubmit&&state.modalSubmit()};
+    $('#f-cancel').onclick=closeSheet;
+  }
+
+  function newProject(){
+    openSheet('<h3>新建专案</h3><label class="field">专案名称（= iCloud 里的一个文件夹）</label>'+
+      '<input class="inp" id="f-proj-name" placeholder="例：云南专案 / A 客户续约">'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.6;margin:-2px 0 12px">专案用来长期跟进：旅行七天里的工作记录也能持续归到同一个文件夹。</div>'+
+      '<button class="sheetbtn" id="f-ok">创建专案</button><button class="cancel" id="f-cancel">取消</button>',function(){
+      var n=($('#f-proj-name').value||'').trim();
+      if(!n){toast('给专案起个名字');return false}
+      var p={id:uid(),name:n,createdAt:Date.now()};
+      state.projects.push(p);save();closeSheet();renderHome();toast('专案已创建：'+n);return true;
+    });
+    $('#f-ok').onclick=function(){state.modalSubmit&&state.modalSubmit()};
+    $('#f-cancel').onclick=closeSheet;
+  }
+  // 专案的输出属性：写给 AI 看，决定这份档案要产出什么
+  function purposeSheet(pid){
+    var p=state.projects.filter(function(x){return x.id===pid})[0];if(!p)return;
+    var q=p.purpose||{format:'',goal:'',note:''};
+    openSheet('<h3>🎯 「'+esc(p.name)+'」的 AI 输出属性</h3>'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.6;margin:-6px 0 12px">这里写给 AI 看：说明这个专案的记录要拿来做什么。导出 .md、JSON 或发邮件时会自动带上，AI 一看就知道目标。</div>'+
+      '<label class="field">输出形态</label>'+
+      '<div class="choices" id="f-fmt" style="grid-template-columns:repeat(2,1fr)">'+
+      OUTPUT_FORMATS.map(function(f){return '<button class="choice'+((q.format||'自定义')===f?' sel':'')+'" data-f="'+f+'" style="font-size:11px">'+f+'</button>'}).join('')+
+      '</div>'+
+      '<label class="field">要给 AI 的目标说明</label>'+
+      '<textarea class="txt" id="f-goal" style="min-height:62px" placeholder="例：整理成一篇小红书分享笔记，突出路线与花费">'+esc(q.goal||'')+'</textarea>'+
+      '<label class="field" style="margin-top:8px">补充要求（可选）</label>'+
+      '<textarea class="txt" id="f-note" style="min-height:52px" placeholder="例：语气轻松，配照片引用，字数 800 内">'+esc(q.note||'')+'</textarea>'+
+      '<button class="sheetbtn" id="f-ok" style="margin-top:12px">保存属性</button>'+
+      '<button class="action" id="f-clear" style="width:100%;margin-top:8px">清空属性</button>'+
+      '<button class="cancel" id="f-cancel" style="margin-top:8px">取消</button>',function(){
+      var sel=$('#f-fmt .choice.sel');
+      var goal=($('#f-goal').value||'').trim(),note=($('#f-note').value||'').trim();
+      var fmt=sel?sel.dataset.f:'';
+      if(!fmt&&!goal&&!note){p.purpose=null}
+      else{p.purpose={format:fmt,goal:goal,note:note}}
+      save();closeSheet();renderHome();toast(p.purpose?'AI 输出属性已保存':'已清空属性');return true;
+    });
+    $('#f-ok').onclick=function(){state.modalSubmit&&state.modalSubmit()};
+    $('#f-cancel').onclick=closeSheet;
+    $('#f-clear').onclick=function(){p.purpose=null;save();closeSheet();renderHome();toast('已清空 AI 输出属性')};
+    $$('#f-fmt .choice').forEach(function(b){b.onclick=function(){
+      $$('#f-fmt .choice').forEach(function(x){x.classList.toggle('sel',x===b)});
+    }});
+  }
+  function moveProjectSheet(){
+    var s=cur();if(!s)return;
+    var opts=[{id:'',name:'收件箱'}].concat(state.projects.map(function(p){return {id:p.id,name:p.name}}));
+    openSheet('<h3>归入专案</h3><label class="field">当前：'+(projectOf(s)?esc(projectOf(s).name):'收件箱')+'</label>'+
+      '<div class="choices" id="f-move" style="grid-template-columns:repeat(2,1fr)">'+
+      opts.map(function(o){return '<button class="choice'+(o.id===(s.projectId||'')?' sel':'')+'" data-p="'+o.id+'" style="font-size:11px">'+esc(o.name)+'</button>'}).join('')+
+      '</div><button class="sheetbtn" id="f-ok">确认</button><button class="cancel" id="f-cancel">取消</button>',function(){
+      var sel=$('#f-move .choice.sel');
+      s.projectId=sel?sel.dataset.p:'';save();closeSheet();renderWork();toast('已移动到 '+(projectOf(s)?projectOf(s).name:'收件箱'));return true;
+    });
+    $('#f-ok').onclick=function(){state.modalSubmit&&state.modalSubmit()};
+    $('#f-cancel').onclick=closeSheet;
+    $$('#f-move .choice').forEach(function(b){b.onclick=function(){
+      $$('#f-move .choice').forEach(function(x){x.classList.toggle('sel',x===b)});
+    }});
+  }
+  // 片段的「⋯」菜单：一个入口同时给「移到专案」和「删除」，左滑也弹它
+  function itemMenuSheet(id){
+    var s=cur();if(!s)return;
+    var it=s.items.filter(function(i){return i.id===id})[0];if(!it)return;
+    openSheet('<h3>这条片段</h3><label class="field">'+esc((it.detail||it.label||it.kind).slice(0,40))+' · '+esc(absLabel(itemAbs(s,it)))+'</label>'+
+      '<div class="choices" style="grid-template-columns:1fr;gap:9px">'+
+      '<button class="choice" id="f-move" style="padding:12px;text-align:left;font-size:12px">📁 移到 / 归档到别的专案</button>'+
+      '<button class="choice" id="f-del" style="padding:12px;text-align:left;font-size:12px;color:#f85149">🗑 删除这条片段</button>'+
+      '</div><button class="cancel" id="f-cancel">取消</button>',null);
+    $('#f-move').onclick=function(){closeSheet();moveItemSheet(id)};
+    $('#f-del').onclick=function(){closeSheet();deleteItem(id)};
+    $('#f-cancel').onclick=closeSheet;
+  }
+  function deleteItem(id){
+    var s=cur();if(!s)return;
+    s.items=s.items.filter(function(i){return i.id!==id});
+    save();renderWork();toast('已删除该条');
+  }
+  // 单条片段归档：录音按错、拍错时，把这一段（连同区间内 Mark）移到正确的专案
+  function moveItemSheet(id){
+    var s=cur();if(!s)return;
+    var it=s.items.filter(function(i){return i.id===id})[0];if(!it)return;
+    var opts=[{id:'',name:'收件箱'}].concat(state.projects.map(function(p){return {id:p.id,name:p.name}}));
+    openSheet('<h3>把这条归档到…</h3><label class="field">片段：'+esc((it.detail||it.label).slice(0,40))+' · '+esc(absLabel(itemAbs(s,it)))+'</label>'+
+      '<div class="choices" id="f-mvitem" style="grid-template-columns:repeat(2,1fr)">'+
+      opts.map(function(o){return '<button class="choice'+(o.id===(s.projectId||'')?' sel':'')+'" data-p="'+o.id+'" style="font-size:11px">'+esc(o.name)+'</button>'}).join('')+
+      '</div><div style="font-size:10px;color:var(--muted);line-height:1.6;margin:-6px 0 12px">若是录音，落在它时间段内的 Mark 会一起搬过去；当前记录里的其他片段不受影响。</div>'+
+      '<button class="sheetbtn" id="f-ok">确认移动到该专案</button><button class="cancel" id="f-cancel">取消</button>',function(){
+      var sel=$('#f-mvitem .choice.sel');
+      if(!sel){toast('先选一个专案');return false}
+      if((sel.dataset.p||'')===(s.projectId||'')){toast('已经在这个专案里了');return false}
+      moveItemTo(id,sel.dataset.p||'');closeSheet();return true;
+    });
+    $('#f-ok').onclick=function(){state.modalSubmit&&state.modalSubmit()};
+    $('#f-cancel').onclick=closeSheet;
+    $$('#f-mvitem .choice').forEach(function(b){b.onclick=function(){
+      $$('#f-mvitem .choice').forEach(function(x){x.classList.toggle('sel',x===b)});
+    }});
+  }
+  function moveItemTo(id,pid){
+    var s=cur();if(!s)return;
+    var it=s.items.filter(function(i){return i.id===id})[0];if(!it)return;
+    var ids=[it.id];
+    if(it.kind==='audio'){
+      var a0=it.at,a1=it.at+(it.dur||0);
+      s.items.forEach(function(x){if(x.kind==='marker'&&x.at>=a0&&x.at<=a1&&ids.indexOf(x.id)<0)ids.push(x.id)});
+    }
+    var moving=s.items.filter(function(x){return ids.indexOf(x.id)>=0});
+    if(!moving.length)return;
+    var baseAbs=Math.min.apply(null,moving.map(function(x){return itemAbs(s,x)}));
+    s.items=s.items.filter(function(x){return ids.indexOf(x.id)<0});
+    var t=state.sessions.filter(function(x){return x.projectId===pid&&x.items&&x.items.length}).sort(function(a,b){return b.createdAt-a.createdAt})[0];
+    if(!t){
+      t={id:uid(),name:'归档 · '+absLabel(baseAbs)+(projectName(pid)?' · '+projectName(pid):''),projectId:pid,createdAt:baseAbs,status:'active',items:[]};
+      state.sessions.push(t);
+    }
+    moving.forEach(function(m){
+      m.atAbs=itemAbs(s,m);
+      m.at=Math.max(0,Math.floor((m.atAbs-t.createdAt)/1000));
+      if(m.kind==='audio')m.recAt=m.at;
+      t.items.push(m);
+    });
+    save();renderWork();renderHome();
+    toast('已把 '+moving.length+' 条移到 '+(projectName(pid)||'收件箱'));
+  }
+
+  // v0.10.2：随手记的「N 条 ›」历史列表（虚拟专案专用）
+  function inboxSheet(){
+    var list=state.sessions.filter(function(s){return !s.projectId&&!isEmptyDraft(s)}).sort(function(a,b){return b.createdAt-a.createdAt});
+    var html='<h3>✎ 随手记 · 历史记录</h3><div style="font-size:10px;color:var(--muted);margin:-8px 0 12px">iCloud/项目速记/采集/_随手记/ · 不分类的快速记录</div>'+
+      '<div style="max-height:260px;overflow:auto;margin-bottom:12px">'+
+      (list.length?list.map(function(s){
+        var d=new Date(s.createdAt);
+        return '<button class="session" data-open="'+s.id+'" style="margin-bottom:6px"><div class="sicon">📓</div><div class="sinfo"><div class="t">'+esc(s.name)+'</div><div class="m">'+(d.getMonth()+1)+'月'+d.getDate()+'日 · '+s.items.length+' 条</div></div></button>';
+      }).join(''):'<div class="empty">随手记还没有记录</div>')+'</div>'+
+      '<button class="sheetbtn" id="f-new">＋ 再记一条</button>'+
+      '<button class="cancel" id="f-cancel">关闭</button>';
+    openSheet(html,null);
+    $('#f-new').onclick=function(){newSession('')};
+    $('#f-cancel').onclick=closeSheet;
+    $$('#sheet [data-open]').forEach(function(b){b.onclick=function(){
+      state.curId=b.dataset.open;state.activeProjectId='';closeSheet();go('work');
+    }});
+  }
+  function projectSheet(id){
+    if(id==='__inbox__'){inboxSheet();return}
+    var p=state.projects.filter(function(x){return x.id===id})[0];if(!p)return;
+    var list=state.sessions.filter(function(s){return s.projectId===id&&!isEmptyDraft(s)}).sort(function(a,b){return b.createdAt-a.createdAt});
+    var html='<h3>📁 '+esc(p.name)+' · 历史记录</h3><div style="font-size:10px;color:var(--muted);margin:-8px 0 12px">iCloud/项目速记/采集/'+esc(p.name)+'/</div>'+
+      '<div style="max-height:260px;overflow:auto;margin-bottom:12px">'+
+      (list.length?list.map(function(s){
+        var d=new Date(s.createdAt);
+        return '<button class="session" data-open="'+s.id+'" style="margin-bottom:6px"><div class="sicon">📓</div><div class="sinfo"><div class="t">'+esc(s.name)+'</div><div class="m">'+(d.getMonth()+1)+'月'+d.getDate()+'日 · '+s.items.length+' 条</div></div></button>';
+      }).join(''):'<div class="empty">这个专案还没有记录</div>')+'</div>'+
+      '<button class="sheetbtn" id="f-new">＋ 再记一条</button>'+
+      '<button class="action" id="f-close" style="width:100%;margin-top:9px">'+(p.closed?'↺ 重新开启这个专案':'⛔ 标记这个专案已结束（不再导出）')+'</button>'+
+      '<button class="cancel" id="f-cancel">关闭</button>';
+    openSheet(html,null);
+    $('#f-new').onclick=function(){newSession(id)};
+    $('#f-close').onclick=function(){closeSheet();toggleProjectClosed(id)};
+    $('#f-cancel').onclick=closeSheet;
+    $$('#sheet [data-open]').forEach(function(b){b.onclick=function(){
+      state.curId=b.dataset.open;closeSheet();go('work');
+    }});
+  }
+  function storageSheet(){
+    var s=cur();
+    var folder=(s&&projectOf(s))?projectOf(s).name:'_收件箱';
+    openSheet('<h3>存储位置</h3>'+
+      '<div style="font-family:Menlo,monospace;font-size:10.5px;line-height:1.8;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px">'+
+      'iCloud Drive/<br>└ 项目速记/<br>&nbsp;&nbsp;└ 采集/<br>&nbsp;&nbsp;&nbsp;&nbsp;├ '+esc(folder)+'/     ← 专案文件夹<br>&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;├ 2026-12-07_A客户续约.md<br>&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;└ attachments/   ← 照片、录音<br>&nbsp;&nbsp;&nbsp;&nbsp;└ _收件箱/'+
+      '</div>'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.6;margin:12px 0 14px">每个专案一个文件夹，随手记存成 .md，照片/录音放同目录的 attachments。<b style="color:var(--accent)">正式版</b>写入 iCloud Drive，同一 Apple ID 的 iPhone/Mac 会自动同步，两台手机都能看到。<br><b style="color:var(--accent)">当前 H5 原型</b>只存在浏览器 localStorage，不会跨设备同步——这是原型与正式版的关键差别。</div>'+
+      '<button class="sheetbtn" id="f-ok">知道了</button>',null);
+    $('#f-ok').onclick=closeSheet;
+  }
+  function noteSheet(){
+    openSheet('<h3>文字笔记</h3><label class="field">记录即时判断（长录音中可直接输入，不影响录音）</label><textarea class="txt" id="f-note" placeholder="例：对方预算可能在 Q1 释放"></textarea>'+
+      '<button class="sheetbtn" id="f-ok">保存笔记</button><button class="cancel" id="f-cancel">取消</button>',function(){
+      var v=($('#f-note').value||'').trim();if(!v){toast('写点什么再保存');return false}
+      addItem('note','笔记',v);closeSheet();toast('笔记已加入时间线');return true;
+    },true);
+    $('#f-ok').onclick=function(){state.modalSubmit&&state.modalSubmit()};
+    $('#f-cancel').onclick=closeSheet;
+  }
+  function copyText(){
+    var text=currentText();
+    var label=state.fmt==='md'?'任务包':'JSON';
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){toast(label+'已复制，粘贴给 AI 即可')},function(){fallbackCopy(text,label)});
+    }else fallbackCopy(text,label);
+  }
+  function fallbackCopy(text,label){
+    var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast((label||'内容')+'已复制')}catch(e){toast('复制失败，请手动选中')}
+    document.body.removeChild(ta);
+  }
+  function downloadFile(){
+    var s=cur();if(!s)return;
+    var isMd=state.fmt==='md';
+    var text=currentText();
+    var blob=new Blob([text],{type:isMd?'text/markdown;charset=utf-8':'application/json;charset=utf-8'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    var safe=s.name.replace(/[\\/:*?"<>|]/g,'_');
+    a.download=safe+(isMd?'.md':'.json');
+    document.body.appendChild(a);a.click();document.body.removeChild(a);toast('已下载 '+(isMd?'.md':'.json')+' 文件');
+  }
+
+  /* ---------- mail ---------- */
+  // 弹窗与文件页共用 s.mail 作为唯一数据源；输入时同步进去
+  function readMailInputs(prefix){
+    var to=['to1','to2','to3'].map(function(k){
+      var el=document.getElementById(prefix+k);return el?(el.value||'').trim():'';
+    });
+    var atEl=document.getElementById(prefix+'at');
+    return {to:to,at:atEl?atEl.value:''};
+  }
+  function mailRecipients(){
+    var s=cur();return (s&&s.mail&&s.mail.to?s.mail.to:[]).filter(function(v){return v});
+  }
+  /* ---------- v0.9.4：专案级「交给 AI」增量交付 ----------
+     规矩：只发本项目内未交付记录；发出后打 deliveredAt，下次不再重复发。
+     专案标记 closed 后不参与导出。附件随 .md 走 iCloud 目录，不塞进邮件正文（避免 base64 撑爆）。 */
+  function pendingOf(pid){
+    return state.sessions.filter(function(s){
+      return s.projectId===pid&&!isEmptyDraft(s)&&!s.deliveredAt;
+    }).sort(function(a,b){return a.createdAt-b.createdAt});
+  }
+  function toggleProjectClosed(pid){
+    var p=state.projects.filter(function(x){return x.id===pid})[0];if(!p)return;
+    p.closed=!p.closed;save();renderHome();
+    toast(p.closed?'「'+p.name+'」已结束 · 不再导出给 AI':'「'+p.name+'」已重新开启');
+  }
+  // v0.9.5：把此前已交付的记录压成「历史脉络」——AI 看得到前后文，但不必重读全部旧原文
+  function historyIndex(pid,skipIds){
+    var hist=state.sessions.filter(function(s){
+      return s.projectId===pid&&!isEmptyDraft(s)&&s.deliveredAt&&skipIds.indexOf(s.id)<0;
+    }).sort(function(a,b){return a.createdAt-b.createdAt});
+    if(!hist.length)return '';
+    var p=state.projects.filter(function(x){return x.id===pid})[0];
+    var L=['# 二、专案历史脉络（此前已交付 '+hist.length+' 条 · 供你理解前后文，不要在报告里重复计算）'];
+    hist.forEach(function(s){
+      var d=new Date(s.createdAt);
+      var marks=s.items.filter(function(i){return i.kind==='marker'&&i.detail});
+      var notes=s.items.filter(function(i){return i.kind==='note'&&i.detail});
+      L.push('- ['+(d.getMonth()+1)+'月'+d.getDate()+'日] '+s.name+' · '+s.items.length+' 条采集');
+      marks.slice(0,6).forEach(function(m){L.push('    · Mark：'+m.detail)});
+      notes.slice(0,3).forEach(function(n){L.push('    · 笔记：'+n.detail)});
+    });
+    L.push('> 上面是压缩索引。原始 .md 与附件在 iCloud/项目速记/采集/'+(p?p.name:'该专案')+'/,需要核对细节时去读。');
+    L.push('');
+    return L.join('\n')+'\n';
+  }
+  function aiExportSheet(pid){
+    var p=state.projects.filter(function(x){return x.id===pid})[0];if(!p)return;
+    if(p.closed){toast('这个专案已结束 · 先在专案页重新开启');return}
+    var list=pendingOf(pid);
+    if(!list.length){toast('没有待交付的新内容');return}
+    var mail=(state.aiMail||'').trim();
+    if(!mail){toast('请先在设置里填 AI 收件邮箱');return}
+    var pur=purposeOf(p);
+    var skip=list.map(function(s){return s.id});
+    var hist=historyIndex(pid,skip);
+    var histN=state.sessions.filter(function(s){
+      return s.projectId===pid&&!isEmptyDraft(s)&&s.deliveredAt&&skip.indexOf(s.id)<0;
+    }).length;
+    var head='# 交给 AI · '+esc(p.name)+' · 专案全案分析 · 本次新增 '+list.length+' 条\n\n'+
+      '> 这是一路跟进的专案，请基于<b>整个专案的前后文</b>出一份完整报告，不要只看新增的那几条。\n'+
+      '> 本邮件包含：① 历史脉络（此前已交付记录的压缩索引，'+histN+' 条，读脉络用）② 本次新增 '+list.length+' 条的完整内容（重点分析）。\n'+
+      '> 专案输出目的：'+(pur?(esc(pur.format||'自定义')+' · '+esc(pur.goal||'按专案属性处理')):'未设置 · 按 9 字段出表')+'\n'+
+      '> 附件（照片/录音/笔迹）在 iCloud/项目速记/采集/'+esc(p.name)+'/attachments/，md 里只写引用。\n\n';
+    var body=(hist?hist+'\n':'')+'# 三、本次新增记录（'+list.length+' 条 · 重点分析）\n'+
+      list.map(function(s,i){
+        return '\n\n---\n\n#### ('+(i+1)+'/'+list.length+') '+esc(s.name)+'\n\n'+buildMarkdown(s);
+      }).join('')+
+      '\n\n---\n\n> 请按 9 个标准字段输出专案报告，未知写「待确认」；每条结论可回溯到时间索引；本次新增结合历史脉络一起判断。\n';
+    var full=(head+body);
+    if(full.length>24000)full=full.slice(0,24000)+'\n\n（内容过长已截断 · 完整资料请到 iCloud 目录读取）';
+    var subject='[随手记·开工] '+p.name+' · 全案分析 · 新增 '+list.length+' 条 · 截至 '+new Date().toLocaleString('zh-CN',{hour12:false});
+    // v0.10.0：第二个通道——iCloud 专案目录里的任务档案，内容同邮件，供用户手动启动 AI 分析
+    var taskFile='> 通道：iCloud 专案目录 · 手动启动任务（内容同邮件）\n'+
+      '> 专案：'+p.name+' · 生成：'+new Date().toLocaleString('zh-CN',{hour12:false})+'\n\n'+full;
+    openSheet('<h3>🤖 交给 AI · '+esc(p.name)+'</h3>'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.7;margin:-8px 0 12px">'+
+      '邮件草稿已自动弹出，这批 <b style="color:var(--accent)">'+list.length+' 条已标记交付</b>，不用再回来确认。<br>'+
+      '如果邮件没弹出或被误关，点下面「重新打开草稿」即可；内容仍是本次这 '+list.length+' 条。<br>'+
+      '这次带上 <b style="color:var(--accent)">整个专案</b>：历史脉络 '+histN+' 条（压缩索引，读前后文）+ 本次新增 <b style="color:var(--accent)">'+list.length+' 条全文</b>。<br>'+
+      'AI 会基于全案出一份完整报告，不是只分析新增的那一条；旧资料不重读全文，只读脉络。<br>'+
+      '收件人：<b style="color:var(--accent)">'+esc(mail)+'</b> · 可在设置里改。附件仍在 iCloud 目录。</div>'+
+      '<div style="max-height:150px;overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px;font-size:10px;color:var(--muted);line-height:1.9">'+
+      '<b style="color:var(--accent)">本次交付：</b><br>'+
+      list.map(function(s){return '· '+esc(s.name)+' · '+s.items.length+' 条采集'}).join('<br>')+'</div>'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.7;margin-bottom:10px">'+
+      '<b style="color:var(--accent)">两个通道同时准备：</b> ① 邮件提醒（弹草稿/复制发送） ② iCloud 任务档案 <b>'+esc(p.name)+'/AI任务.md</b>（正式版写入，手动指给 AI 即可开工）。</div>'+
+      '<button class="sheetbtn" id="ai-send">↗ 没发出？重新打开邮件草稿</button>'+
+      '<div style="font-size:9px;color:var(--muted);line-height:1.8;margin-top:9px">'+
+      '邮件被拦时：'+
+      '<button class="mini" id="ai-copy-to" style="margin-left:2px">复制收件人</button>'+
+      '<button class="mini" id="ai-copy-body">复制正文</button></div>'+
+      '<div style="font-size:9px;color:var(--muted);line-height:1.8;margin-top:5px">'+
+      'iCloud 任务档案：'+
+      '<button class="mini" id="ai-copy-task" style="margin-left:2px">复制任务档案</button>'+
+      '<button class="mini" id="ai-download-task">下载 AI任务.md</button></div>'+
+      '<button class="cancel" id="f-cancel" style="margin-top:9px">完成</button>',null);
+    function markDelivered(){
+      list.forEach(function(s){if(!s.deliveredAt)s.deliveredAt=Date.now()});
+      save();renderHome();
+    }
+    function copyText(v,label){
+      function done(ok){toast(ok?label+'已复制':'复制失败 · 请用邮件 App 草稿或长按选择')}
+      function legacy(){
+        var ta=document.createElement('textarea');
+        ta.value=v;ta.setAttribute('readonly','');
+        ta.style.position='fixed';ta.style.left='-9999px';ta.style.top='0';
+        document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,v.length);
+        var ok=false;try{ok=document.execCommand('copy')}catch(e){}
+        document.body.removeChild(ta);done(ok);
+      }
+      if(navigator.clipboard&&window.isSecureContext){
+        navigator.clipboard.writeText(v).then(function(){done(true)},legacy);
+      }else legacy();
+    }
+    function downloadTask(){
+      try{
+        var blob=new Blob([taskFile],{type:'text/markdown;charset=utf-8'});
+        var a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);a.download='AI任务.md';
+        document.body.appendChild(a);a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href);document.body.removeChild(a)},300);
+        toast('任务档案已下载 · 正式版会写入 iCloud 专案目录');
+      }catch(e){toast('下载被拦 · 请用「复制任务档案」')}
+    }
+    function fireMail(){
+      var url='mailto:'+encodeURIComponent(mail)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(full);
+      var opened=false;
+      try{var w=window.open(url,'_blank');if(w)opened=true}catch(e){}
+      if(!opened){try{window.location.href=url}catch(e){}}
+      toast(opened?'邮件 App 已尝试打开 · 没弹出请用下方复制':'邮件可能被预览面板拦截 · 请用下方复制');
+    }
+    // v0.9.8：一键交付——自动弹邮件并同时标记交付；不再让用户点「已发出」做二次确认
+    // v0.10.0：同一动作同时准备 iCloud 任务档案——两个通道，一份内容
+    markDelivered();
+    $('#ai-send').onclick=fireMail;
+    $('#ai-copy-to').onclick=function(){copyText(mail,'收件人')};
+    $('#ai-copy-body').onclick=function(){copyText('收件人：'+mail+'\n主题：'+subject+'\n\n'+full,'邮件全文')};
+    $('#ai-copy-task').onclick=function(){copyText(taskFile,'任务档案')};
+    $('#ai-download-task').onclick=downloadTask;
+    setTimeout(fireMail,120);
+    $('#f-cancel').onclick=closeSheet;
+  }
+
+  /* ---------- v0.10.11：全案分享（外勤交接 / 交给豆包） ----------
+     与增量「交给 AI」区分：增量只发新增 event、弹邮件提醒 AI、打 deliveredAt；
+     全案分享是把整个专案从头到尾完整一份汇出，供交接同事或贴给豆包处理，
+     不打 deliveredAt、不改变任何交付状态。标准分享面板：豆包 / 邮件 / 其他 App 预留。 */
+  function shareFullProject(pid){
+    var p=state.projects.filter(function(x){return x.id===pid})[0];if(!p)return;
+    var all=state.sessions.filter(function(s){return s.projectId===pid&&!isEmptyDraft(s)})
+      .sort(function(a,b){return a.createdAt-b.createdAt});
+    if(!all.length){toast('这个专案还没有记录，无法分享');return}
+    var pur=purposeOf(p);
+    var now=new Date().toLocaleString('zh-CN',{hour12:false});
+    // 组装全案全文：指导书（专案属性）+ 全部记录全文 + 附件清单 + 9 字段契约
+    var L=[];
+    L.push('# 随手记 · 全案完整资料 · '+esc(p.name));
+    L.push('');
+    L.push('> 这是「'+esc(p.name)+'」从头到尾的完整全案，共 '+all.length+' 条记录，截至 '+now+'。');
+    L.push('> 本包由随手记汇出，供接手人 / AI 了解全部背景。');
+    L.push('');
+    if(pur){
+      L.push('## 一、给接收方的指导书（这个专案要拿来做什么）');
+      L.push('- 输出形态：'+esc(pur.format||'自定义'));
+      if(pur.goal)L.push('- 目标：'+esc(pur.goal));
+      if(pur.note)L.push('- 补充要求：'+esc(pur.note));
+      L.push('');
+    }
+    L.push('## 二、全部记录（按时间顺序 · 全文）');
+    all.forEach(function(s,i){
+      L.push('');
+      L.push('---');
+      L.push('');
+      L.push('#### ('+(i+1)+'/'+all.length+') '+esc(s.name)+' · '+new Date(s.createdAt).toLocaleString('zh-CN',{hour12:false}));
+      L.push(buildMarkdown(s));
+    });
+    // 附件清单
+    var photos=[],audios=[],inks=[];
+    all.forEach(function(s){
+      s.items.forEach(function(it){
+        if(it.kind==='photo')photos.push(it);
+        else if(it.kind==='audio')audios.push(it);
+        else if(it.kind==='ink')inks.push(it);
+      });
+    });
+    L.push('');
+    L.push('---');
+    L.push('');
+    L.push('## 三、附件清单（原件在 iCloud/项目速记/采集/'+esc(p.name)+'/attachments/，正文不内嵌）');
+    var attN=0;
+    photos.forEach(function(a){attN++;L.push('- 附件'+attN+'：'+(a.detail||'照片')+'（照片）')});
+    inks.forEach(function(k){attN++;L.push('- 附件'+attN+'：'+(k.detail||k.inkForm||'手写笔迹')+'（手写笔迹）')});
+    audios.forEach(function(a){attN++;L.push('- 附件'+attN+'：'+(a.label||a.detail||'录音')+'（录音）')});
+    if(!attN)L.push('- （无附件）');
+    L.push('');
+    L.push('## 四、输出契约（9 个标准字段 · 永远附上）');
+    L.push('- 标准字段（9 个）：'+FIELDS.join(' / '));
+    L.push('- 未知信息：标记「待确认」，不猜测；关键数字需人工复核');
+    L.push('- 每条结论可回溯到原始采集项（时间索引）');
+    var full=L.join('\n');
+    if(full.length>24000)full=full.slice(0,24000)+'\n\n（内容过长已截断 · 完整资料请到 iCloud 专案文件夹读取）';
+    var subject='[随手记·交接] '+p.name+' · 全案完整资料 · 共 '+all.length+' 条 · 截至 '+now;
+
+    function copyText(v,label){
+      function done(ok){toast(ok?label+'已复制':'复制失败 · 请长按选择复制')}
+      function legacy(){
+        var ta=document.createElement('textarea');
+        ta.value=v;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';ta.style.top='0';
+        document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,v.length);
+        var ok=false;try{ok=document.execCommand('copy')}catch(e){}
+        document.body.removeChild(ta);done(ok);
+      }
+      if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(v).then(function(){done(true)},legacy)}else legacy();
+    }
+    function downloadFull(){
+      try{
+        var blob=new Blob([full],{type:'text/markdown;charset=utf-8'});
+        var a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);a.download=p.name+'_全案.md';
+        document.body.appendChild(a);a.click();
+        setTimeout(function(){URL.revokeObjectURL(a.href);document.body.removeChild(a)},300);
+        toast('全案 .md 已下载 · 正式版连同 attachments 整文件夹交给接收方');
+      }catch(e){toast('下载被拦 · 请用「复制全文」')}
+    }
+    function fireMail(){
+      var url='mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(full);
+      var opened=false;
+      try{var w=window.open(url,'_blank');if(w)opened=true}catch(e){}
+      if(!opened){try{window.location.href=url}catch(e){}}
+      toast(opened?'邮件草稿已打开 · 收件人现场手填':'邮件可能被预览面板拦截 · 请用「复制全文」');
+    }
+
+    openSheet('<h3>📦 分享全案 · '+esc(p.name)+'</h3>'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.7;margin:-8px 0 12px">'+
+      '把整个专案完整汇出（'+all.length+' 条记录全文 + 指导书 + 9 字段契约）。这是快照交接，不改变案内交付状态。<br>'+
+      '选一个出口：</div>'+
+      '<div class="choices" style="grid-template-columns:1fr;gap:9px">'+
+      '<button class="choice pm-hot" id="sf-doubao" style="padding:13px;text-align:left;font-size:12px">🤖 分享到豆包<br><span style="font-size:10px;color:var(--muted)">复制全文，贴进豆包即可处理</span></button>'+
+      '<button class="choice" id="sf-mail" style="padding:13px;text-align:left;font-size:12px">✉️ 邮件分享<br><span style="font-size:10px;color:var(--muted)">弹邮件草稿 · 收件人现场手填</span></button>'+
+      '<button class="choice" id="sf-other" style="padding:13px;text-align:left;font-size:12px;color:var(--dim)">📱 其他 App（预留）<br><span style="font-size:10px;color:var(--muted)">正式版接 iOS 系统分享面板</span></button>'+
+      '</div>'+
+      '<div style="font-size:9px;color:var(--muted);line-height:1.8;margin-top:12px">兜底：'+
+      '<button class="mini" id="sf-copy" style="margin-left:2px">复制全文</button>'+
+      '<button class="mini" id="sf-download">下载全案 .md</button></div>'+
+      '<button class="cancel" id="f-cancel" style="margin-top:12px">完成</button>',null);
+    $('#sf-doubao').onclick=function(){copyText(full,'全案全文');toast('已复制 · 贴进豆包对话框即可')};
+    $('#sf-mail').onclick=fireMail;
+    $('#sf-other').onclick=function(){toast('预留出口 · 正式版接 iOS 系统分享面板')};
+    $('#sf-copy').onclick=function(){copyText(full,'全案全文')};
+    $('#sf-download').onclick=downloadFull;
+    $('#f-cancel').onclick=closeSheet;
+  }
+  // v0.10.2：设为首页——这个项目成为「首页专案」，下次启动/点首页直接进这里
+  function setHomeProject(pid){
+    state.homeProjectId=pid||'';save();
+    closeSheet();renderHome();renderProjects();
+    toast((pid?'「'+projectName(pid)+'」':'随手记')+' 已设为首页 · 下次打开从这里开始');
+  }
+  // v0.10.4：归档专案——只从列表隐藏，资料一条不少；首页若指到归档专案则回退到随手记
+  function archiveProject(pid){
+    var p=state.projects.filter(function(x){return x.id===pid})[0];if(!p)return;
+    p.archived=true;
+    if(state.homeProjectId===pid)state.homeProjectId='';
+    if(state.activeProjectId===pid)state.activeProjectId='';
+    save();closeSheet();renderHome();
+    toast('「'+p.name+'」已归档 · 资料保留，可在专案页恢复');
+  }
+  function restoreProject(pid){
+    var p=state.projects.filter(function(x){return x.id===pid})[0];if(!p)return;
+    p.archived=false;save();renderHome();
+    toast('「'+p.name+'」已恢复 · 回到专案列表');
+  }
+  // v0.10.2：随手记（虚拟专案，pid=''）的「⋯」子选单
+  function inboxMoreSheet(){
+    var isHome=!state.homeProjectId;
+    var list=state.sessions.filter(function(s){return !s.projectId&&!isEmptyDraft(s)});
+    var pending=list.filter(function(s){return !s.deliveredAt});
+    openSheet('<h3>⋯ 随手记</h3>'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.7;margin:-8px 0 12px">'+
+      '随手记是不分类的收集入口，固定放在专案列表第一项。<br>'+list.length+' 条记录 · '+pending.length+' 条待交付'+(isHome?' · <b style="color:var(--accent)">当前首页</b>':'')+'</div>'+
+      '<div class="choices" style="grid-template-columns:1fr;gap:9px">'+
+      '<button class="choice" id="im-home" style="padding:12px;text-align:left;font-size:12px">🏠 '+(isHome?'当前已是首页 · 点一下仍是随手记':'设为首页')+'</button>'+
+      '</div><button class="cancel" id="f-cancel">取消</button>',null);
+    $('#im-home').onclick=function(){setHomeProject('')};
+    $('#f-cancel').onclick=closeSheet;
+  }
+  // v0.9.6：专案右侧「⋯」子选单——AI属性 / 交给 AI 收进去，避免记录时误触
+  // v0.10.3：查看预置的 AI 9 字段报告样张（演示专案专用，让用户第一次就看到 AI 效果）
+  function aiReportSheet(){
+    var r=DEMO_AI_REPORT;
+    var html='<h3>🤖 '+esc(r.title)+'</h3>'+
+      '<div style="font-size:10px;color:var(--green);margin:-8px 0 12px">✓ 这份是本专案交给 AI 后返回的报告样张 · '+esc(r.generated)+'</div>'+
+      '<div style="max-height:56vh;overflow-y:auto;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px">';
+    r.fields.forEach(function(f){
+      html+='<div style="margin-bottom:11px"><div style="font-size:11px;color:var(--blue);font-weight:700;margin-bottom:3px">'+esc(f[0])+'</div>'+
+        '<div style="font-size:11px;color:var(--text);line-height:1.7">'+esc(f[1])+'</div></div>';
+    });
+    html+='</div><div style="font-size:9px;color:var(--dim);line-height:1.6;margin-bottom:10px">这是原型预置的示例报告，展示「把整个专案交给 AI」后的产出格式。正式版由 AI 按 9 字段契约自动生成。</div>'+
+      '<button class="sheetbtn" id="f-ok">知道了</button>';
+    openSheet(html,null,true); // 大对话框
+    $('#f-ok').onclick=closeSheet;
+  }
+  function projMoreSheet(pid){
+    if(pid===''){inboxMoreSheet();return} // v0.10.2 随手记虚拟专案
+    var p=state.projects.filter(function(x){return x.id===pid})[0];if(!p)return;
+    var list=state.sessions.filter(function(s){return s.projectId===pid&&!isEmptyDraft(s)});
+    var pending=list.filter(function(s){return !s.deliveredAt});
+    var canSend=!p.closed&&pending.length>0;
+    var mail=(state.aiMail||'').trim();
+    var isHome=state.homeProjectId===pid;
+    var aiLabel=p.closed?'已结束 · 不导出':(pending.length?'🤖 交给 AI · '+pending.length+' 条新资料':(list.length?'✓ 已交付 · 无新资料':'尚无记录'));
+    openSheet('<h3>⋯ '+esc(p.name)+'</h3>'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.7;margin:-8px 0 12px">'+
+      (pending.length&&!p.closed?'<b style="color:var(--accent)">有 '+pending.length+' 条新资料待交付</b> · 点「交给 AI」会弹邮件提醒 + 生成 iCloud 任务档案，并标记交付。':'当前没有待交付的新资料。')+'<br>'+
+      (isHome?'<b style="color:var(--accent)">🏠 当前首页专案</b> · ':'')+'这些操作偶尔才用，收在子选单里，记录时不会误触。</div>'+
+      '<div class="choices" style="grid-template-columns:1fr;gap:9px">'+
+      '<button class="choice'+(!isHome?' pm-hot':'')+'" id="pm-home" style="padding:12px;text-align:left;font-size:12px">🏠 '+(isHome?'当前首页专案':'设为首页 · 启动和首页就进这里')+'</button>'+
+      '<button class="choice" id="pm-purpose" style="padding:12px;text-align:left;font-size:12px">🎯 AI 属性 · 设置输出格式与目标</button>'+
+      '<button class="choice'+(canSend?' pm-hot':'')+'" id="pm-ai" style="padding:12px;text-align:left;font-size:12px'+(canSend?'':'color:var(--dim)')+'">'+aiLabel+'</button>'+
+      '<button class="choice" id="pm-share" style="padding:12px;text-align:left;font-size:12px">📦 分享全案 · 完整资料汇出（豆包/邮件/其他）</button>'+
+      (pid==='demo'?'<button class="choice" id="pm-report" style="padding:12px;text-align:left;font-size:12px;color:var(--green);border-color:rgba(63,185,80,.5)">📄 看 AI 报告样张 · 首次体验看效果</button>':'')+
+      '<button class="choice" id="pm-archive" style="padding:12px;text-align:left;font-size:12px;color:var(--dim)">📦 归档专案 · 隐藏但资料保留，可恢复</button>'+
+      '</div><button class="cancel" id="f-cancel">取消</button>',null);
+    $('#pm-home').onclick=function(){setHomeProject(pid)};
+    $('#pm-purpose').onclick=function(){closeSheet();purposeSheet(pid)};
+    $('#pm-share').onclick=function(){closeSheet();shareFullProject(pid)};
+    if(pid==='demo')$('#pm-report').onclick=function(){closeSheet();aiReportSheet()};
+    $('#pm-archive').onclick=function(){archiveProject(pid)};
+    $('#pm-ai').onclick=function(){
+      if(!canSend){toast(p.closed?'专案已结束 · 先在历史里重新开启':'没有待交付的新资料');return}
+      if(!mail){closeSheet();toast('请先在设置里填 AI 收件邮箱');return}
+      closeSheet();aiExportSheet(pid);
+    };
+    $('#f-cancel').onclick=closeSheet;
+  }
+  function mailSetupSheet(){
+    var s=cur();if(!s)return;
+    var m=s.mail||{to:[],at:''},to=m.to||[];
+    openSheet('<h3>✉️ 邮件发送设置</h3>'+
+      '<div style="font-size:10px;color:var(--muted);margin:-6px 0 12px;line-height:1.6">最多 3 个收件人。设置随这条记录一起保存；到「文件」页也能再改。</div>'+
+      '<label class="field">收件人 1</label><input class="inp" id="ms-to1" type="email" value="'+esc(to[0]||'')+'" placeholder="name@example.com">'+
+      '<label class="field" style="margin-top:8px">收件人 2（可选）</label><input class="inp" id="ms-to2" type="email" value="'+esc(to[1]||'')+'" placeholder="name@example.com">'+
+      '<label class="field" style="margin-top:8px">收件人 3（可选）</label><input class="inp" id="ms-to3" type="email" value="'+esc(to[2]||'')+'" placeholder="name@example.com">'+
+      '<label class="field" style="margin-top:12px">定时发送（本机时间 · 可选）</label><input class="inp" id="ms-at" type="datetime-local" value="'+esc(m.at||'')+'">'+
+      '<div style="font-size:10px;color:var(--muted);line-height:1.6;margin:10px 0 14px">填好邮箱后：点「立即写邮件」打开系统邮件草稿；点「设定定时」保存定时任务，正式版到点自动寄出。</div>'+
+      '<button class="sheetbtn" id="ms-now">立即写邮件</button>'+
+      '<button class="action" id="ms-sched" style="width:100%;margin-top:9px">⏰ 设定定时发送</button>'+
+      '<button class="cancel" id="f-cancel" style="margin-top:9px">关闭</button>',null);
+    function sync(){
+      var cur2=cur();if(!cur2)return;
+      var v=readMailInputs('ms-');
+      if(!cur2.mail)cur2.mail={to:[],at:'',status:'draft'};
+      cur2.mail.to=v.to;cur2.mail.at=v.at;save();
+    }
+    $('#ms-now').onclick=function(){sync();mailNow()};
+    $('#ms-sched').onclick=function(){sync();scheduleMail()};
+    $('#f-cancel').onclick=closeSheet;
+  }
+  function setMailStatus(s){
+    var el=$('#mail-status');if(!el)return;
+    if(s&&s.mail&&s.mail.to&&s.mail.to.length){
+      var when=new Date(s.mail.at);
+      var label=isNaN(when.getTime())?s.mail.at:when.toLocaleString('zh-CN',{hour12:false});
+      el.innerHTML='⏰ 已设定寄给 '+esc(s.mail.to.join('、'))+'<br>'+esc(label)+
+        ' <button class="mini" data-act="mail-cancel" style="margin-left:6px">取消定时</button>';
+    }else{
+      el.textContent='未设定定时任务。填好收件人后可直接写邮件，或设定到点寄出。';
+    }
+  }
+  function mailHead(){
+    var s=cur();if(!s)return {subject:'随手记',intro:''};
+    var pur=purposeOf(projectOf(s));
+    var d=buildEnvelope(s).delivery;
+    var subject='随手记 · '+s.name+(pur&&pur.format?' · 【'+pur.format+'】':'')+' · 【'+d.label+'】';
+    var intro='【交付形态】'+d.label+'\n'+d.notice+'\n\n';
+    if(pur){
+      intro='【给 AI：这份档案要做什么】\n'+
+        '输出形态：'+(pur.format||'自定义')+'\n'+
+        '目标：'+(pur.goal||'按专案属性处理')+'\n'+
+        (pur.note?'补充要求：'+pur.note+'\n':'')+'\n';
+    }
+    return {subject:subject,intro:intro};
+  }
+  function mailNow(){
+    var s=cur();if(!s)return;
+    var to=mailRecipients();
+    if(!to.length){toast('至少填一个收件人');return}
+    var head=mailHead();
+    var body=head.intro+currentText();
+    if(body.length>6000)body=body.slice(0,6000)+'\n\n（内容过长已截断，完整任务包请到文件页下载）';
+    var url='mailto:'+to.join(',')+'?subject='+encodeURIComponent(head.subject)+'&body='+encodeURIComponent(body);
+    window.location.href=url;
+    toast('已打开邮件草稿 · 收件人 '+to.length+' 位');
+  }
+  function scheduleMail(){
+    var s=cur();if(!s)return;
+    var to=mailRecipients();
+    if(!to.length){toast('至少填一个收件人');return}
+    var at=(s.mail&&s.mail.at)||(document.getElementById('mail-at')||{}).value||'';
+    if(!at){toast('请先选定时发送时间');return}
+    var ts=new Date(at).getTime();
+    if(isNaN(ts)||ts<=Date.now()){toast('定时时间需要晚于现在');return}
+    var head=mailHead();
+    s.mail={to:to,at:at,status:'scheduled',subject:head.subject,intro:head.intro};
+    save();setMailStatus(s);
+    toast('定时已设定 · 正式版到点自动寄出');
+  }
+  function cancelMail(){
+    var s=cur();if(!s)return;
+    s.mail=null;save();setMailStatus(s);toast('已取消定时发送');
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click',function(e){
+    var tab=e.target.closest('[data-tab]');if(tab){go(tab.dataset.tab);return}
+    // v0.10.3：演示专案 AI 报告样张入口
+    var sd=e.target.closest('#sum-demo');if(sd){aiReportSheet();return}
+    // v0.10.1：摘要卡各数字 → 全屏浏览对应类型；筛选按钮切类型（只读）
+    var bf=e.target.closest('[data-bfilter]');if(bf){state.browseFilter=bf.dataset.bfilter;renderBrowse();return}
+    var bw=e.target.closest('[data-browse]');if(bw){state.browseFilter=bw.dataset.browse;go('browse');return}
+    var act=e.target.closest('[data-act]');
+    if(act){
+      switch(act.dataset.act){
+        case 'new-session':openProject('');break;
+        case 'rename-session':renameSheet();break;
+        case 'new-project':newProject();break;
+        case 'move-project':moveProjectSheet();break;
+        case 'storage-info':storageSheet();break;
+        case 'go-home':go(state.fromTab||'home');break;
+        case 'go-work':go('work',state.fromTab||'home');break;
+        case 'go-projects':go('projects');break;
+        case 'go-versions':go('versions');break;
+        case 'go-settings':go('settings');break;
+        case 'go-package':if(!cur()&&state.sessions.length)state.curId=state.sessions[0].id;go('package');break;
+        case 'toggle-rec':
+          if(state.recording&&state.recMode==='short'){toast('短录中 · 松手结束后再开长录');break}
+          state.recording?stopRec():startRec('long');
+          break;
+        case 'take-photo':$('#file-input').click();break;
+        case 'add-note':noteSheet();break;
+        case 'open-ink':openInk();break;
+        case 'close-ink':closeInk();break;
+        case 'pen-pair':openInk();break;
+        case 'pen-scan':penScan();break;
+        case 'pen-back':penBack();break;
+        case 'pen-disconnect':penDisconnect();break;
+        case 'pen-connect-last':penReconnect();break;
+        case 'save-ink':saveInk();break;
+        case 'copy':copyText();break;
+        case 'download':downloadFile();break;
+        case 'mail-setup':mailSetupSheet();break;
+        case 'purpose-current':var cs=cur();if(cs&&cs.projectId)purposeSheet(cs.projectId);else toast('这条还在收件箱，先归入专案再设属性');break;
+        case 'mail-now':mailNow();break;
+        case 'mail-schedule':scheduleMail();break;
+        case 'mail-cancel':cancelMail();break;
+        case 'close-photo':closePhoto();break;
+        case 'retake-current':retake(state.viewPhotoId);break;
+        case 'save-photo':savePhoto();break;
+        case 'close-audio':closeAudio();break;
+        case 'toggle-play':togglePlay();break;
+        case 'skip-back':seek(state.playPos-10);break;
+        case 'skip-fwd':seek(state.playPos+10);break;
+        case 'toggle-geo':toggleGeo();break;
+        case 'toggle-duo':toggleDuo();break;
+      }
+      return;
+    }
+    var penDev=e.target.closest('[data-pen-connect]');
+    if(penDev){penConnect(penDev.dataset.penConnect,Number(penDev.dataset.penBat||82));return}
+    var inkTool=e.target.closest('[data-ink-tool]');
+    if(inkTool){
+      INK.tool=inkTool.dataset.inkTool;
+      $$('.ink-tools [data-ink-tool]').forEach(function(b){b.classList.toggle('on',b===inkTool)});
+      toast(INK.tool==='eraser'?'橡皮：划过要擦掉的笔迹':'笔：可以写了');
+      return;
+    }
+    var inkSize=e.target.closest('[data-ink-size]');
+    if(inkSize){
+      INK.size=Number(inkSize.dataset.inkSize)||4;
+      $$('.ink-tools [data-ink-size]').forEach(function(b){b.classList.toggle('on',b===inkSize)});
+      return;
+    }
+    if(e.target.closest('[data-ink-undo]')){
+      INK.strokes.pop();inkRedraw();toast('已撤销上一笔');return;
+    }
+    if(e.target.closest('[data-ink-clear]')){
+      INK.strokes=[];inkRedraw();toast('已清空 · 还没保存');return;
+    }
+    var inkFormBtn=e.target.closest('[data-ink-form]');
+    if(inkFormBtn){
+      INK.form=inkFormBtn.dataset.inkForm;
+      $$('#ink-form [data-ink-form]').forEach(function(b){b.classList.toggle('on',b===inkFormBtn)});
+      return;
+    }
+    var moreBtn=e.target.closest('[data-proj-more]');
+    if(moreBtn){projMoreSheet(moreBtn.dataset.projMore);return}
+    var rst=e.target.closest('[data-restore]');
+    if(rst){restoreProject(rst.dataset.restore);return}
+    var plist=e.target.closest('[data-plist]');
+    if(plist){if(plist.dataset.plist==='__inbox__')inboxSheet();else projectSheet(plist.dataset.plist);return}
+    var pr=e.target.closest('[data-proj]');
+    if(pr){openProject(pr.dataset.proj);return}
+    var op=e.target.closest('[data-open]');
+    if(op){state.curId=op.dataset.open;var s=cur();if(s){state.activeProjectId=s.projectId||'';if(s.status==='active'&&state.recording)stopRec()}closeSheet();go('work');return}
+    var tag=e.target.closest('[data-tag]');
+    if(tag){doMark();return}
+    var ph=e.target.closest('[data-photo]');
+    if(ph){openPhoto(ph.dataset.photo);return}
+    var au=e.target.closest('[data-audio]');
+    if(au){openAudio(au.dataset.audio);return}
+    var tx=e.target.closest('[data-transcript]');
+    if(tx){transcriptSheet(tx.dataset.transcript);return}
+    var ml=e.target.closest('[data-mark-listen]');
+    if(ml){
+      var s=cur(),m=s&&s.items.filter(function(i){return i.id===ml.dataset.markListen})[0];
+      var host=m&&audioForMark(m);
+      if(host){openAudio(host.id,Math.max(0,m.at-host.at));toast('已跳到这一刻 · 点播放回听')}
+      else toast('这个 Mark 不在录音区间内，无可回听音频');
+      return;
+    }
+    var jp=e.target.closest('[data-jump]');
+    if(jp){seek(Number(jp.dataset.jump)-audioItem().at);return}
+    if(e.target.id==='av-track'||e.target.closest('#av-track')){
+      var rect=$('#av-track').getBoundingClientRect();
+      seek((e.clientX-rect.left)/rect.width*audioDur());return;
+    }
+    var rt=e.target.closest('[data-retake]');
+    if(rt){retake(rt.dataset.retake);return}
+    var fmtBtn=e.target.closest('[data-fmt]');
+    if(fmtBtn){state.fmt=fmtBtn.dataset.fmt;renderPackage();return}
+    var dv=e.target.closest('[data-deliver]');
+    if(dv){
+      var s=cur();if(s){s.deliverMode=dv.dataset.deliver;save();renderPackage();
+        toast('交付形态：'+({text:'只要文字稿',both:'文字稿＋原音频',audio:'只要原语音'}[s.deliverMode]));}
+      return;
+    }
+    var itemMenu=e.target.closest('[data-item-menu]');
+    if(itemMenu){itemMenuSheet(itemMenu.dataset.itemMenu);return}
+    var del=e.target.closest('[data-del]');
+    if(del){deleteItem(del.dataset.del);return}
+  });
+  $('#file-input').addEventListener('change',function(e){
+    var f=e.target.files&&e.target.files[0];if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        var c=document.createElement('canvas');var scale=Math.min(1,520/img.width);
+        c.width=img.width*scale;c.height=img.height*scale;
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        var data=c.toDataURL('image/jpeg',0.72);
+        if(state.retakeId){
+          var s=cur(),old=s.items.filter(function(i){return i.id===state.retakeId})[0];
+          if(old){old.data=data;old.detail='重拍照片 · '+f.name.slice(0,18)}
+          state.retakeId=null;save();renderWork();toast('已用新照片替换');
+        }else{
+          addItem('photo','照片','现场照片 · '+f.name.slice(0,18),{data:data});
+          toast('照片已加入时间线');
+        }
+      };
+      img.src=r.result;
+    };
+    r.readAsDataURL(f);e.target.value='';
+  });
+  document.addEventListener('input',function(e){
+    var s=cur();if(!s||!e.target||!e.target.id)return;
+    if(/^mail-(to[123]|at)$/.test(e.target.id)){
+      if(!s.mail)s.mail={to:[],at:'',status:'draft'};
+      var v=readMailInputs('mail-');
+      s.mail.to=v.to;s.mail.at=v.at;
+      save();
+    }
+  });
+  document.addEventListener('input',function(e){
+    if(e.target&&e.target.id==='ai-mail'){
+      state.aiMail=(e.target.value||'').trim();save();
+      var n=document.getElementById('ai-mail-note');
+      if(n)n.textContent=state.aiMail?'已保存 · 专案页「🤖 交给 AI」将发到这个地址':'留空则无法一键导出';
+    }
+  });
+  // 左滑时间线片段 = 归档到专案（点「移到」按钮等效）
+  var tStartX=0,tStartY=0;
+  document.addEventListener('touchstart',function(e){
+    if(e.touches.length!==1)return;
+    tStartX=e.touches[0].clientX;tStartY=e.touches[0].clientY;
+  },{passive:true});
+  document.addEventListener('touchend',function(e){
+    if(!e.changedTouches.length)return;
+    var dx=e.changedTouches[0].clientX-tStartX,dy=e.changedTouches[0].clientY-tStartY;
+    if(dx>-70||Math.abs(dy)>35)return;
+    var target=e.target&&e.target.closest?e.target.closest('[data-item]'):null;
+    if(!target||(e.target.closest&&e.target.closest('button')))return;
+    itemMenuSheet(target.dataset.item);
+  },{passive:true});
+  $('#mask').addEventListener('click',function(e){if(e.target===$('#mask'))closeSheet()});
+  /* 短录键：按住即录、松手即停。用 pointer 事件统一鼠标/触摸，避免 click 延迟与长按菜单 */
+  document.addEventListener('pointerdown',function(e){
+    var btn=e.target&&e.target.closest?e.target.closest('[data-short-rec]'):null;
+    if(!btn)return;
+    e.preventDefault();
+    // v0.10.7：手机(#short-btn)与 Duo(#duo-short-btn) 短录键在长录中兼作 Mark，点一下打点
+    if((btn.id==='short-btn'||btn.id==='duo-short-btn')&&state.recording&&state.recMode==='long'){doMark();return}
+    if(state.recording){toast(state.recMode==='long'?'长录音进行中 · 先停止再短录':'正在录音中');return}
+    try{btn.setPointerCapture(e.pointerId)}catch(err){}
+    btn.classList.add('holding');
+    startRec('short');
+  },{passive:false});
+  function endShortRec(){
+    var btn=document.querySelector('[data-short-rec].holding');
+    if(!btn)return;
+    btn.classList.remove('holding');
+    if(!state.recording||state.recMode!=='short')return;
+    stopRec();
+  }
+  document.addEventListener('pointerup',endShortRec);
+  document.addEventListener('pointercancel',endShortRec);
+  document.addEventListener('lostpointercapture',endShortRec);
+
+  /* ---------- 手写笔：配对 / 连线标识 / 书写框架（v0.9） ----------
+     本版范围：配对界面 + 连线状态 + 单次书写（笔迹/图案/签名）→ 存成一条记录。
+     明确不做：离线书写、稍后同步（书写需页面打开且在线）。 */
+  var INK={canvas:null,ctx:null,dpr:1,w:0,h:0,strokes:[],cur:null,tool:'pen',size:4,form:'手写笔迹'};
+  function penShortName(p){var n=(p&&p.name)||'';return n.replace(/Apple Pencil/i,'Pencil').slice(0,11)||'手写笔'}
+  function renderPen(){
+    var p=state.pen||{},on=!!(p.paired&&p.linked);
+    ['#pen-chip','#ink-pen-badge'].forEach(function(sel){
+      var el=document.querySelector(sel);if(el)el.classList.toggle('on',on);
+    });
+    var t=document.getElementById('pen-chip-t');
+    if(t)t.textContent=on?'✎ '+penShortName(p):'✎ 未配笔';
+    var badge=document.getElementById('ink-pen-badge');
+    if(badge)badge.textContent=on?'✎ 已连接 · '+(p.battery||0)+'%':'✎ 未配笔';
+    var link=document.getElementById('pair-link'),lt=document.getElementById('pair-link-t'),pn=document.getElementById('pair-pen-name');
+    if(link)link.classList.toggle('on',on);
+    if(lt)lt.textContent=on?'已连线':'未连线';
+    if(pn)pn.textContent=p.paired?(p.name||'手写笔'):'还没配对';
+    var dev=document.getElementById('pair-devices');
+    if(dev){
+      if(on){
+        dev.innerHTML='<div class="pair-dev"><span class="pd-i">✎</span><div class="pd-t"><b>'+esc(p.name||'手写笔')+'</b><small>已连接 · 电量 '+(p.battery||0)+'% · '+(p.model||'触控笔')+'</small></div><button class="pd-go" data-act="pen-disconnect">断开</button></div>';
+      }else if(p.paired){
+        dev.innerHTML='<div class="pair-dev"><span class="pd-i">✎</span><div class="pd-t"><b>'+esc(p.name||'手写笔')+'</b><small>已配对 · 当前未连线</small></div><button class="pd-go" data-act="pen-connect-last">重新连线</button></div>';
+      }else{dev.innerHTML='';}
+    }
+    var st=document.getElementById('pair-status');
+    if(st){
+      st.innerHTML=on?'<b style="color:#3fb950">已连接</b> · '+esc(p.name||'手写笔')+' · 电量 '+(p.battery||0)+'%。现在可以书写，写完存成一条记录。'
+        :(p.paired?'已配对但未连线，点「重新连线」。':'把笔靠近手机，点「开始配对」。配对成功后这里显示连线状态与电量。');
+    }
+  }
+  function openInk(){
+    closeSheet();closePhoto();
+    var v=document.getElementById('ink-view');if(!v)return;
+    v.classList.add('show');
+    var ready=!!(state.pen&&state.pen.paired&&state.pen.linked);
+    var pair=document.getElementById('ink-pair'),write=document.getElementById('ink-write');
+    if(pair)pair.style.display=ready?'none':'flex';
+    if(write)write.style.display=ready?'flex':'none';
+    renderPen();
+    if(ready)setTimeout(inkResize,60);
+  }
+  function closeInk(){var v=document.getElementById('ink-view');if(v)v.classList.remove('show')}
+  var penScanTimer=null;
+  function penScan(){
+    var st=document.getElementById('pair-status'),dev=document.getElementById('pair-devices'),link=document.getElementById('pair-link'),btn=document.getElementById('pair-btn');
+    if(penScanTimer)clearTimeout(penScanTimer);
+    if(link)link.classList.add('scanning');
+    if(st)st.innerHTML='正在搜索附近的笔… <b>请保持笔靠近手机</b>';
+    if(dev)dev.innerHTML='<div class="pair-dev"><span class="pd-i">…</span><div class="pd-t"><b>搜索中</b><small>蓝牙 / 低功耗扫描（演示）</small></div></div>';
+    if(btn){btn.disabled=true;btn.textContent='搜索中…'}
+    penScanTimer=setTimeout(function(){
+      if(link)link.classList.remove('scanning');
+      if(btn){btn.disabled=false;btn.textContent='重新搜索'}
+      if(st)st.innerHTML='找到 2 支附近的笔，点「连接」：';
+      if(dev)dev.innerHTML=[
+        {n:'Apple Pencil (USB-C)',m:'磁吸配对 · 电量 82%',b:82},
+        {n:'通用触控笔 M2',m:'蓝牙触控笔 · 电量 64%',b:64}
+      ].map(function(d){
+        return '<div class="pair-dev"><span class="pd-i">✎</span><div class="pd-t"><b>'+d.n+'</b><small>'+d.m+' · 信号强</small></div><button class="pd-go" data-pen-connect="'+d.n+'" data-pen-bat="'+d.b+'">连接</button></div>';
+      }).join('');
+    },1100);
+  }
+  function penConnect(name,battery){
+    var st=document.getElementById('pair-status'),dev=document.getElementById('pair-devices'),link=document.getElementById('pair-link');
+    if(link)link.classList.add('scanning');
+    if(st)st.innerHTML='正在与 <b>'+esc(name)+'</b> 连线…';
+    if(dev)dev.innerHTML='';
+    setTimeout(function(){
+      if(link)link.classList.remove('scanning');
+      state.pen={paired:true,linked:true,name:name,model:'触控笔 · 蓝牙',battery:battery||82};
+      save();renderPen();
+      toast('已连接 '+name+' · 可以开始书写');
+      var pair=document.getElementById('ink-pair'),write=document.getElementById('ink-write');
+      if(pair)pair.style.display='none';
+      if(write)write.style.display='flex';
+      setTimeout(inkResize,60);
+    },900);
+  }
+  function penDisconnect(){
+    state.pen.linked=false;save();renderPen();
+    toast('笔已断开 · 重新连线后才能记录笔迹');
+  }
+  function penReconnect(){
+    if(!state.pen.paired){penScan();return}
+    var st=document.getElementById('pair-status');
+    if(st)st.innerHTML='正在重新连线…';
+    setTimeout(function(){
+      state.pen.linked=true;save();renderPen();
+      var pair=document.getElementById('ink-pair'),write=document.getElementById('ink-write');
+      if(pair)pair.style.display='none';
+      if(write)write.style.display='flex';
+      setTimeout(inkResize,60);
+      toast('已重新连线');
+    },700);
+  }
+  function penBack(){
+    var pair=document.getElementById('ink-pair'),write=document.getElementById('ink-write');
+    if(pair)pair.style.display='none';
+    if(write)write.style.display='flex';
+    setTimeout(inkResize,60);
+    renderPen();
+  }
+  function inkResize(){
+    var c=document.getElementById('ink-canvas'),stage=document.getElementById('ink-stage');
+    if(!c||!stage)return;
+    var r=stage.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    var dpr=Math.min(2,window.devicePixelRatio||1);
+    INK.canvas=c;INK.dpr=dpr;INK.w=r.width;INK.h=r.height;
+    c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
+    INK.ctx=c.getContext('2d');
+    inkRedraw();
+  }
+  function inkRedraw(){
+    var ctx=INK.ctx;if(!ctx)return;
+    ctx.setTransform(INK.dpr,0,0,INK.dpr,0,0);
+    ctx.clearRect(0,0,INK.w,INK.h);
+    INK.strokes.forEach(inkDrawStroke);
+    var n=document.getElementById('ink-count');
+    if(n)n.textContent=INK.strokes.filter(function(s){return !s.erase}).length+' 笔';
+  }
+  function inkDrawStroke(s){
+    var ctx=INK.ctx;if(!ctx||!s.pts.length)return;
+    ctx.save();
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.globalCompositeOperation=s.erase?'destination-out':'source-over';
+    var col='#e6edf3';
+    if(s.pts.length===1){
+      ctx.beginPath();ctx.arc(s.pts[0].x,s.pts[0].y,Math.max(1,s.size/2),0,Math.PI*2);
+      ctx.fillStyle=s.erase?'#000':col;ctx.fill();ctx.restore();return;
+    }
+    for(var i=1;i<s.pts.length;i++){
+      var p0=s.pts[i-1],p1=s.pts[i];
+      ctx.beginPath();ctx.strokeStyle=s.erase?'#000':col;
+      ctx.lineWidth=Math.max(1,s.size*(0.65+(p1.p||0.5)*0.7));
+      ctx.moveTo(p0.x,p0.y);ctx.lineTo(p1.x,p1.y);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function inkPoint(e){
+    var r=INK.canvas.getBoundingClientRect();
+    return {x:e.clientX-r.left,y:e.clientY-r.top,p:(e.pressure&&e.pressure>0)?e.pressure:0.5};
+  }
+  function inkEnd(){INK.cur=null}
+  function inkBind(){
+    var c=document.getElementById('ink-canvas');
+    if(!c||c._bound)return;c._bound=true;
+    c.addEventListener('pointerdown',function(e){
+      e.preventDefault();
+      try{c.setPointerCapture(e.pointerId)}catch(err){}
+      INK.cur={erase:INK.tool==='eraser',size:INK.size,pts:[inkPoint(e)]};
+      INK.strokes.push(INK.cur);
+      inkRedraw();
+    });
+    c.addEventListener('pointermove',function(e){
+      if(!INK.cur)return;
+      e.preventDefault();
+      var evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];
+      evs.forEach(function(ev){INK.cur.pts.push(inkPoint(ev))});
+      inkDrawStroke({erase:INK.cur.erase,size:INK.cur.size,pts:INK.cur.pts.slice(-2)});
+      var n=document.getElementById('ink-count');
+      if(n)n.textContent=INK.strokes.filter(function(s){return !s.erase}).length+' 笔';
+    },{passive:false});
+    c.addEventListener('pointerup',inkEnd);
+    c.addEventListener('pointercancel',inkEnd);
+    c.addEventListener('pointerleave',function(e){if(INK.cur&&e.buttons===0)inkEnd()});
+  }
+  function saveInk(){
+    var s=cur();if(!s){toast('请先选择会话');return}
+    var strokes=INK.strokes.filter(function(x){return !x.erase&&x.pts.length});
+    if(!strokes.length){toast('还没有写东西 · 先写几笔');return}
+    var out=document.createElement('canvas');
+    var maxW=720,scale=Math.min(1,maxW/Math.max(1,INK.w));
+    out.width=Math.round(INK.w*scale);out.height=Math.round(INK.h*scale);
+    var octx=out.getContext('2d');
+    octx.fillStyle='#0b0f14';octx.fillRect(0,0,out.width,out.height);
+    octx.drawImage(INK.canvas,0,0,out.width,out.height);
+    var data=out.toDataURL('image/jpeg',0.72);
+    var form=INK.form||'手写笔迹';
+    var pen=(state.pen&&state.pen.paired&&state.pen.linked)?(state.pen.name||'手写笔'):'触摸模拟（未配笔）';
+    addItem('ink','手写',form+' · '+strokes.length+' 笔 · '+pen,{data:data,inkForm:form,strokes:strokes.length,pen:pen});
+    toast(form+'已存为一条记录 · 已加入时间线');
+    INK.strokes=[];inkRedraw();closeInk();
+  }
+
+  window.addEventListener('beforeunload',function(){if(state.recording&&state.mr){try{state.mr.stop()}catch(e){}}});
+
+  /* ---------- init ---------- */
+  // v0.10.3：录音浮标「停止」按钮——任何浮层上都能一键停长录
+  var rfs=$('#rec-float-stop');if(rfs)rfs.onclick=function(e){e.stopPropagation();if(state.recording&&state.recMode==='long'){stopRec();toast('长录音已停止并保存')}};
+  load();
+  if(!state.curId&&state.sessions.length)state.curId=state.sessions[0].id;
+  // v0.10.1：首次进入时让摘要范围跟着当前打开的会话，避免标题与数字对不上
+  if(!state.activeProjectId){var _c=cur();if(_c&&_c.projectId)state.activeProjectId=_c.projectId}
+  // v0.10.2：从没设过首页专案时，默认随手记（''）；启动画面由下面的 go('home') 打开首页专案
+  if(typeof state.homeProjectId!=='string')state.homeProjectId='';
+  if(LOCKED_SHAPE){
+    document.body.classList.add('shape-locked');
+    document.body.setAttribute('data-shape',LOCKED_SHAPE);
+    state.duo=SHAPE_DUO; // 强制形态，覆盖存档
+  }
+  applyDuo();
+  // v0.10.9：显示器三个 tab 手动点选（自动切换仍由「有新内容才切」驱动）
+  $$('.dm-tab').forEach(function(b){b.onclick=function(){
+    dmState.kind=b.dataset.dm;
+    $$('.dm-tab').forEach(function(x){x.classList.toggle('on',x===b)});
+    renderDM();
+  }});
+  inkBind();
+  renderPen();
+  window.addEventListener('resize',function(){
+    var v=document.getElementById('ink-view');
+    if(v&&v.classList.contains('show'))inkResize();
+  });
+  go(LOCKED_SCREEN||(LOCKED_SHAPE==='cover'?'work':'home'));
+  // 位置：仅在开关开启时尝试取一次真实坐标；拿不到就用示例位置并标注来源
+  if(state.geoOn){
+    if(navigator.geolocation&&navigator.geolocation.getCurrentPosition){
+      navigator.geolocation.getCurrentPosition(function(pos){
+        state.geoLoc=pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5)+'（GPS）';
+      },function(){state.geoLoc='云南省大理市 · 洱海路 18 号附近（示例位置）'},
+      {enableHighAccuracy:true,timeout:3000});
+    }else{
+      state.geoLoc='云南省大理市 · 洱海路 18 号附近（示例位置）';
+    }
+  }
+})();
+</script>
+</body>
+</html>
